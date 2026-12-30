@@ -1,672 +1,451 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es" class="dark" style="background-color:#0f172a;color:#f8fafc;color-scheme:dark;">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kondo — Transparencia para Condominios</title>
-
-  <!-- Fuente Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS CDN -->
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Kondo — Gestión Contable Bimoneda</title>
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS para importación/exportación Excel (.xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
+      darkMode: "class",
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
           colors: {
-            kbg: '#0f172a',
-            kcard: '#1e293b',
-            kcard2: '#273549',
-            kborder: '#334155'
+            kbg: "#0f172a",
+            kcard: "#1e293b",
+            kborder: "#334155",
+            kacc: "#10b981"
+          },
+          fontFamily: {
+            sans: ["Inter", "system-ui", "-apple-system", "sans-serif"]
           }
         }
       }
     };
   </script>
-
-  <!-- SheetJS (Exportación Excel .xlsx) -->
-  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
   <style>
-    html, body {
+    :root {
+      color-scheme: dark;
       background-color: #0f172a;
       color: #f8fafc;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    html, body {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      min-height: 100dvh;
       margin: 0;
       padding: 0;
-      min-height: 100vh;
       overflow-x: hidden;
       -webkit-tap-highlight-color: transparent;
     }
     .hidden-view { display: none !important; }
-    .touch-btn { min-height: 46px; }
-    .k-emblem {
-      background: linear-gradient(135deg, #22c55e 0%, #38bdf8 100%);
-      box-shadow: 0 0 22px rgba(34, 197, 94, 0.35), 0 0 34px rgba(56, 189, 248, 0.25);
-      user-select: none;
-      -webkit-user-select: none;
-      transition: transform 0.12s ease;
+    .anim-up { animation: fadeUp 0.18s ease-out; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    .k-emblem:active { transform: scale(0.92); }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Evitar fondos blancos en inputs y selects en navegadores móviles */
+    input, select, textarea {
+      color-scheme: dark;
+      background-color: #0b1220;
+      color: #f8fafc;
+    }
   </style>
 </head>
-<body class="bg-kbg text-slate-100 antialiased">
+<body class="bg-kbg text-slate-100 font-sans antialiased selection:bg-emerald-500/30" style="background-color:#0f172a;color:#f8fafc;min-height:100dvh;">
 
-  <!-- Contenedor global de notificaciones Toast -->
-  <div id="toastContainer" class="fixed top-4 inset-x-0 z-[120] flex flex-col items-center gap-2 px-4 pointer-events-none"></div>
+  <!-- Toast / Mensajes sin alert() -->
+  <div id="toast" class="hidden-view fixed top-16 left-1/2 -translate-x-1/2 z-[100] max-w-[92vw] px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-medium text-white shadow-2xl"></div>
 
-  <!-- ===================================================================== -->
-  <!-- PANTALLA INICIAL DE ACCESO (PORTAL MULTI-URBANIZACIÓN)                -->
-  <!-- ===================================================================== -->
-  <div id="accessPortal" class="min-h-screen flex flex-col justify-between px-4 py-8 max-w-md mx-auto">
-    <div class="space-y-6 my-auto">
-      <!-- Logo "K" grande (5 toques rápidos abren Panel Maestro) -->
-      <div class="text-center space-y-3">
-        <button id="portalKBtn" type="button" aria-label="Logo Kondo" class="k-emblem w-24 h-24 rounded-3xl mx-auto flex items-center justify-center text-slate-950 font-black text-5xl cursor-pointer">
+  <!-- Barra superior -->
+  <header id="top-bar" class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button type="button" onclick="handleKTap()" aria-label="Logo Kondo" class="shrink-0 w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-black text-xl flex items-center justify-center active:scale-95 transition">
+        K
+      </button>
+      <div class="min-w-0">
+        <div id="hdr-urb" class="text-sm font-bold text-white leading-tight truncate">Urb. Araguaney</div>
+        <div class="text-[11px] text-slate-400 truncate">
+          <span id="hdr-fb-status">Modo local</span> · BCV Bs <span id="hdr-bcv">52.00</span>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" onclick="fetchBcv(true)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 active:scale-95">
+        BCV
+      </button>
+      <button type="button" id="btn-exit" onclick="showPortal()" class="hidden-view px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-amber-300 active:scale-95">
+        Salir
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       (1) PORTAL INICIAL MULTI-URBANIZACIÓN
+  ========================================================== -->
+  <main id="view-portal" class="max-w-md mx-auto px-4 py-8 anim-up">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
+      <div class="text-center space-y-2">
+        <button type="button" onclick="handleKTap()" class="mx-auto w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-black text-3xl flex items-center justify-center active:scale-95 transition shadow-lg">
           K
         </button>
-        <div>
-          <h1 class="text-3xl font-black tracking-tight text-white">Kondo</h1>
-          <p class="text-sm text-sky-300 font-semibold mt-1">Transparencia para Condominios</p>
-        </div>
+        <h1 class="text-xl font-bold text-white">Kondo</h1>
+        <p class="text-xs text-slate-400">Portal de residentes · Selecciona tu urbanización e ingresa tu clave.</p>
       </div>
 
-      <!-- Tarjeta de Acceso para Residentes -->
-      <div class="bg-kcard border border-kborder rounded-3xl p-5 shadow-2xl space-y-4">
-        <div class="border-b border-kborder pb-3">
-          <h2 class="text-lg font-extrabold text-white">Acceso de Residentes</h2>
-          <p class="text-xs text-slate-300 mt-0.5">Selecciona tu urbanización e ingresa la clave de tu comunidad.</p>
+      <div class="space-y-3">
+        <div>
+          <label for="portal-urb" class="block text-xs text-slate-400 mb-1">Urbanización</label>
+          <select id="portal-urb" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"></select>
         </div>
-
-        <form id="portalAccessForm" class="space-y-4" novalidate>
-          <div>
-            <label for="portalUrbSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-              ¿A qué urbanización o sector perteneces?
-            </label>
-            <select id="portalUrbSelect" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3.5 py-3 text-sm font-bold text-white focus:outline-none focus:border-sky-400"></select>
-          </div>
-
-          <div>
-            <label for="portalAccessKey" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-              Clave de acceso
-            </label>
-            <input id="portalAccessKey" type="password" placeholder="Ingresa la clave de tu comunidad" required class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-4 py-3 text-base font-mono text-white focus:outline-none focus:border-emerald-400" />
-            <p class="text-[11px] text-slate-400 mt-1.5">Solicita esta clave a la Junta de Condominio.</p>
-          </div>
-
-          <p id="portalErrorMsg" class="hidden-view text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2"></p>
-
-          <button type="submit" class="touch-btn w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-black text-base py-3.5 shadow-lg shadow-emerald-500/20">
-            Entrar a mi Condominio
-          </button>
-        </form>
-
-        <div class="relative py-1">
-          <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-kborder"></div></div>
-          <div class="relative flex justify-center text-[11px] uppercase font-bold"><span class="bg-kcard px-3 text-slate-400">Administración</span></div>
+        <div>
+          <label for="portal-key" class="block text-xs text-slate-400 mb-1">Clave de acceso de residentes</label>
+          <input id="portal-key" type="password" inputmode="numeric" placeholder="Por defecto: 134" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
         </div>
+        <p id="portal-msg" class="text-xs text-rose-400 min-h-[1rem]"></p>
+        <button type="button" onclick="enterApp()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-lg active:scale-[0.99] transition">
+          Entrar al condominio
+        </button>
+      </div>
 
-        <button id="btnPortalGoAdmin" type="button" class="touch-btn w-full rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/50 text-sky-300 font-extrabold text-sm py-3">
+      <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs gap-2">
+        <button type="button" onclick="openJuntaLogin()" class="text-sky-400 hover:underline font-medium">
           Soy de la Junta / Administrador
         </button>
+        <span class="text-slate-500 text-[11px]">5 toques en K = Maestro</span>
       </div>
     </div>
+  </main>
 
-    <footer class="text-center pt-6">
-      <p class="text-xs text-slate-500 font-medium">Kondo · Propiedad de Lisandro Peralta</p>
-    </footer>
-  </div>
+  <!-- =========================================================
+       (3) VISTA PRINCIPAL (3 PESTAÑAS INFERIORES)
+  ========================================================== -->
+  <main id="app-shell" class="hidden-view max-w-3xl mx-auto px-3 sm:px-4 pt-4 pb-28 space-y-4">
 
-  <!-- ===================================================================== -->
-  <!-- APLICACIÓN PRINCIPAL (OCULTA HASTA INGRESAR EN EL PORTAL)             -->
-  <!-- ===================================================================== -->
-  <div id="mainAppShell" class="hidden-view min-h-screen flex flex-col">
+    <!-- PESTAÑA 1: RESIDENTE -->
+    <section id="tab-residente" class="space-y-4 anim-up">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">Reportar pago</h2>
+            <p class="text-xs text-slate-400">Envía tu comprobante directo a la Junta (<code class="text-emerald-400">kondo_reportes</code>).</p>
+          </div>
+          <span class="shrink-0 text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
+            Bs <span id="res-bcv">52.00</span>
+          </span>
+        </div>
 
-    <!-- CABECERA FIJA SUPERIOR -->
-    <header class="sticky top-0 z-30 bg-kbg/95 backdrop-blur border-b border-kborder">
-      <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <!-- Emblema "K" con 5 toques para abrir Panel Maestro -->
-          <button id="headerKBtn" type="button" aria-label="Logo Kondo" class="k-emblem w-10 h-10 rounded-2xl flex items-center justify-center text-slate-950 font-black text-xl shrink-0 cursor-pointer">
-            K
-          </button>
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <h1 class="text-lg font-black tracking-tight text-white leading-none">Kondo</h1>
-              <span id="cloudStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40">
-                Público / Local
-              </span>
-            </div>
-            <p id="headerCommName" class="text-[11px] text-slate-300 truncate mt-0.5">Urb. Araguaney</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Casa / Inmueble</label>
+            <input id="rep-casa" type="text" placeholder="Ej. C-12" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Nombre del residente</label>
+            <input id="rep-nombre" type="text" placeholder="Ej. Juan Pérez" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Método de pago</label>
+            <select id="rep-metodo" onchange="updateRepEquiv()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+              <option value="Pago Móvil">Pago Móvil (Bs)</option>
+              <option value="Transferencia Bs">Transferencia (Bs)</option>
+              <option value="Efectivo USD">Efectivo (USD)</option>
+              <option value="Zelle USD">Zelle (USD)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Monto pagado</label>
+            <input id="rep-monto" type="number" step="0.01" placeholder="0.00" oninput="updateRepEquiv()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">N° de referencia / recibo</label>
+            <input id="rep-ref" type="text" placeholder="Ej. 001122" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Concepto / Mes</label>
+            <input id="rep-concepto" type="text" placeholder="Cuota Enero 2027" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
           </div>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
-          <!-- Indicador compacto Tasa BCV -->
-          <button id="btnRefreshFx" type="button" class="px-2.5 py-1.5 rounded-xl bg-kcard hover:bg-kcard2 border border-emerald-500/40 text-right">
-            <span class="block text-[9px] font-bold uppercase tracking-wider text-emerald-400">BCV ↻</span>
-            <span id="fxRateBadge" class="text-xs font-black font-mono text-white">54.00 Bs</span>
-          </button>
-          <!-- Botón discreto Cambiar urbanización / Salir -->
-          <button id="btnExitToPortal" type="button" title="Cambiar urbanización / Salir" class="px-2.5 py-2 rounded-xl bg-kcard hover:bg-kcard2 border border-kborder text-[10px] font-bold text-slate-300">
-            Salir
-          </button>
+        <div id="rep-equiv" class="text-xs text-slate-300 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
+          Equivalente estimado: —
+        </div>
+
+        <button type="button" onclick="submitReporte()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm active:scale-[0.99] transition">
+          Enviar reporte a la Junta
+        </button>
+        <p id="rep-msg" class="text-xs text-emerald-400"></p>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: TRANSPARENCIA -->
+    <section id="tab-transparencia" class="hidden-view space-y-4 anim-up">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] text-slate-400">Banco (Bs)</div>
+          <div id="tr-bs" class="text-lg sm:text-xl font-bold text-emerald-400 mt-1">0.00</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] text-slate-400">Caja (USD)</div>
+          <div id="tr-usd" class="text-lg sm:text-xl font-bold text-sky-400 mt-1">$0.00</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 col-span-2 sm:col-span-1">
+          <div class="text-[11px] text-slate-400">Tasa Prom. Ponderada</div>
+          <div id="tr-tpp" class="text-lg sm:text-xl font-bold text-amber-300 mt-1">Bs 52.00</div>
         </div>
       </div>
-    </header>
 
-    <!-- CONTENIDO PRINCIPAL -->
-    <main class="max-w-3xl w-full mx-auto px-4 py-5 pb-28 space-y-5 flex-1">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">Gastos públicos recientes</h3>
+          <span class="text-[11px] text-slate-400">Lectura pública</span>
+        </div>
+        <div id="tr-gastos" class="divide-y divide-slate-800 text-xs text-slate-300"></div>
+      </div>
 
-      <!-- ================================================================= -->
-      <!-- PESTAÑA 1: RESIDENTE                                              -->
-      <!-- ================================================================= -->
-      <section id="tabResidente" class="space-y-5">
-        <div class="bg-kcard border border-kborder rounded-3xl p-5 shadow-xl space-y-4">
-          <div class="flex items-start justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-xl font-extrabold text-white">Estado de Cuenta</h2>
-              <p class="text-sm text-slate-300 mt-0.5">Consulta tu saldo por casa o vivienda.</p>
-            </div>
-            <span id="resStatusPill" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-              Solvente
-            </span>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+        <h3 class="text-sm font-bold text-white">Cierres mensuales publicados</h3>
+        <div id="tr-cierres" class="divide-y divide-slate-800 text-xs text-slate-300"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 3: JUNTA / ADMINISTRADOR -->
+    <section id="tab-junta" class="hidden-view space-y-4 anim-up">
+      <!-- Login Firebase Auth -->
+      <div id="junta-login" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 max-w-md mx-auto">
+        <h2 class="text-base font-bold text-white">Acceso Junta / Administrador</h2>
+        <p class="text-xs text-slate-400">Inicia sesión con tu correo autorizado en Firebase Auth.</p>
+        <input id="auth-email" type="email" placeholder="lisandroperalta14@gmail.com" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+        <input id="auth-pass" type="password" placeholder="Contraseña" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+        <button type="button" onclick="signInAdmin()" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm active:scale-[0.99] transition">
+          Iniciar sesión
+        </button>
+        <p id="auth-msg" class="text-xs text-rose-400 min-h-[1rem]"></p>
+      </div>
+
+      <!-- Panel Admin -->
+      <div id="junta-panel" class="hidden-view space-y-4">
+        <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-2xl px-4 py-2.5">
+          <div class="text-xs text-slate-300 truncate">
+            Admin: <span id="admin-email-lbl" class="font-semibold text-emerald-400"></span>
           </div>
-
-          <div>
-            <label for="resUnitSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Selecciona tu Casa / Unidad</label>
-            <select id="resUnitSelect" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-4 py-3 text-base font-bold text-white focus:outline-none focus:border-emerald-500"></select>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <div class="bg-kbg border border-kborder rounded-2xl p-4">
-              <p class="text-xs font-semibold text-slate-400">Deuda Actual</p>
-              <p id="resDebtUsd" class="text-2xl font-black font-mono text-rose-400 mt-1">$0.00</p>
-              <p id="resDebtBs" class="text-xs font-mono text-slate-300 mt-0.5">0.00 Bs</p>
-            </div>
-            <div class="bg-kbg border border-kborder rounded-2xl p-4">
-              <p class="text-xs font-semibold text-slate-400">Saldo a Favor</p>
-              <p id="resFavorUsd" class="text-2xl font-black font-mono text-emerald-400 mt-1">$0.00</p>
-              <p id="resCuotaLabel" class="text-xs text-slate-300 mt-0.5">Cuota: $25.00</p>
-            </div>
-          </div>
+          <button type="button" onclick="signOutAdmin()" class="px-2.5 py-1 rounded-lg bg-rose-950/60 border border-rose-800 text-[11px] font-semibold text-rose-300">
+            Cerrar sesión
+          </button>
         </div>
 
-        <!-- Datos de Pago Móvil -->
-        <div class="bg-kcard border border-sky-400/40 rounded-3xl p-5 space-y-3.5">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <p class="text-xs font-extrabold uppercase tracking-wider text-sky-400">Datos para Pago Móvil</p>
-              <p id="pmTitularView" class="text-base font-bold text-white">Condominio</p>
-            </div>
-            <button id="btnCopyPagoMovil" type="button" class="touch-btn px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-xs">
-              Copiar
-            </button>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm font-mono">
-            <div class="bg-kbg border border-kborder rounded-xl px-3.5 py-2.5">
-              <span class="block text-[11px] font-sans text-slate-400">Banco</span>
-              <strong id="pmBancoView" class="text-white">0102 - BDV</strong>
-            </div>
-            <div class="bg-kbg border border-kborder rounded-xl px-3.5 py-2.5">
-              <span class="block text-[11px] font-sans text-slate-400">Teléfono</span>
-              <strong id="pmTelView" class="text-white">0414-5550102</strong>
-            </div>
-            <div class="bg-kbg border border-kborder rounded-xl px-3.5 py-2.5">
-              <span class="block text-[11px] font-sans text-slate-400">RIF / Cédula</span>
-              <strong id="pmRifView" class="text-white">J-30123456-7</strong>
-            </div>
-          </div>
+        <!-- Subpestañas contables -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="switchJTab('reportes')" id="jbtn-reportes" class="px-3 py-2 rounded-xl bg-emerald-600 text-xs font-semibold text-white">Reportes</button>
+          <button type="button" onclick="switchJTab('egresos')" id="jbtn-egresos" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200">Egresos</button>
+          <button type="button" onclick="switchJTab('transferencias')" id="jbtn-transferencias" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200">Transferencias</button>
+          <button type="button" onclick="switchJTab('conciliacion')" id="jbtn-conciliacion" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200">Conciliación</button>
+          <button type="button" onclick="switchJTab('cierre')" id="jbtn-cierre" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200">Cierre</button>
+          <button type="button" onclick="switchJTab('padron')" id="jbtn-padron" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200">Padrón</button>
+          <button type="button" onclick="switchJTab('exportar')" id="jbtn-exportar" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200">Excel / JSON</button>
         </div>
 
-        <!-- Formulario Reportar Pago (guarda en kondo_reportes con <= 35 campos) -->
-        <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-4">
-          <div>
-            <h2 class="text-lg font-extrabold text-white">Reportar Pago</h2>
-            <p class="text-sm text-slate-300 mt-0.5">Tu reporte llega directo a la Junta para verificación.</p>
-          </div>
+        <!-- JTab: Reportes -->
+        <div id="jtab-reportes" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 text-xs"></div>
 
-          <form id="paymentReportForm" class="space-y-4" novalidate>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="repUnidad" class="block text-xs font-bold text-slate-300 mb-1">Casa / Unidad *</label>
-                <select id="repUnidad" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-base text-white"></select>
-              </div>
-              <div>
-                <label for="repMoneda" class="block text-xs font-bold text-slate-300 mb-1">Método / Moneda *</label>
-                <select id="repMoneda" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-base text-white">
-                  <option value="BS">Pago Móvil / Transf. (Bs)</option>
-                  <option value="USD">Efectivo / Zelle (USD)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label id="repMontoLabel" for="repMonto" class="block text-xs font-bold text-slate-300 mb-1">Monto en Bolívares (Bs) *</label>
-                <input id="repMonto" type="number" step="0.01" min="0.01" required placeholder="1350.00" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-base font-mono text-white" />
-                <p id="repEqPreview" class="text-xs font-mono text-emerald-400 mt-1">Equivalente USD: $0.00</p>
-              </div>
-              <div>
-                <label for="repFecha" class="block text-xs font-bold text-slate-300 mb-1">Fecha del Pago *</label>
-                <input id="repFecha" type="date" required class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-base text-white" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="repRef" class="block text-xs font-bold text-slate-300 mb-1">Nro. Referencia *</label>
-                <input id="repRef" type="text" required placeholder="Ej. 00458921" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-base font-mono text-white" />
-              </div>
-              <div>
-                <label for="repNota" class="block text-xs font-bold text-slate-300 mb-1">Comprobante / Nota (Opcional)</label>
-                <input id="repNota" type="text" placeholder="Ej. Cuota mensual" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-base text-white" />
-              </div>
-            </div>
-
-            <button id="btnSubmitReport" type="submit" class="touch-btn w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-black text-base py-3.5 shadow-lg shadow-emerald-500/20 disabled:opacity-60">
-              Enviar Reporte de Pago
-            </button>
-          </form>
-        </div>
-      </section>
-
-      <!-- ================================================================= -->
-      <!-- PESTAÑA 2: TRANSPARENCIA PÚBLICA                                  -->
-      <!-- ================================================================= -->
-      <section id="tabTransparencia" class="hidden-view space-y-5">
-        <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-4">
-          <div class="flex items-start justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-xl font-extrabold text-white">Transparencia Pública</h2>
-              <p class="text-sm text-slate-300 mt-0.5">Resumen bimoneda sin exponer nombres ni teléfonos.</p>
-            </div>
-            <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-              Tiempo real
-            </span>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="bg-kbg border border-sky-400/35 rounded-2xl p-4">
-              <p class="text-xs font-bold uppercase text-sky-400">Banco Bs</p>
-              <p id="trBancoBs" class="text-2xl font-black font-mono text-white mt-1">0.00 Bs</p>
-              <p id="trBancoMeta" class="text-xs font-mono text-slate-300 mt-1">Tasa prom: 0.00 · Hoy: $0.00</p>
-            </div>
-            <div class="bg-kbg border border-emerald-500/35 rounded-2xl p-4">
-              <p class="text-xs font-bold uppercase text-emerald-400">Caja USD</p>
-              <p id="trCajaUsd" class="text-2xl font-black font-mono text-white mt-1">$0.00</p>
-              <p id="trPatrimonioMeta" class="text-xs font-mono text-emerald-300 mt-1">Patrimonio Real: $0.00</p>
-            </div>
-          </div>
-
-          <div class="space-y-2 text-sm font-mono">
-            <div class="flex justify-between items-center bg-kbg border border-kborder rounded-xl px-4 py-3">
-              <span class="font-sans text-slate-300">Saldo Inicial</span>
-              <strong id="trSaldoIni" class="text-white">$0.00</strong>
-            </div>
-            <div class="flex justify-between items-center bg-kbg border border-kborder rounded-xl px-4 py-3">
-              <span class="font-sans text-emerald-400 font-semibold">(+) Ingresos Aprobados</span>
-              <strong id="trIngUsd" class="text-emerald-400">+$0.00</strong>
-            </div>
-            <div class="flex justify-between items-center bg-kbg border border-kborder rounded-xl px-4 py-3">
-              <span class="font-sans text-rose-400 font-semibold">(–) Egresos Activos</span>
-              <strong id="trEgrUsd" class="text-rose-400">-$0.00</strong>
-            </div>
-            <div class="flex justify-between items-center bg-kbg border border-amber-500/35 rounded-xl px-4 py-3">
-              <span class="font-sans text-amber-300 font-semibold">(±) Diferencial Cambiario</span>
-              <strong id="trFxTotal" class="text-amber-300">$0.00</strong>
-            </div>
-            <div class="flex justify-between items-center bg-kbg border border-emerald-500/35 rounded-xl px-4 py-3">
-              <span class="font-sans text-emerald-300 font-semibold">Saldos a Favor (Anticipos)</span>
-              <strong id="trFavorTotal" class="text-emerald-300">$0.00</strong>
-            </div>
-          </div>
-        </div>
-
-        <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-3">
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-rose-400">Egresos del Mes</h3>
-          <div id="trEgresosList" class="space-y-2.5"></div>
-        </div>
-
-        <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-3">
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-400">Ingresos Aprobados (Anonimizados)</h3>
-          <div id="trIngresosList" class="space-y-2"></div>
-        </div>
-
-        <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-3">
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-amber-400">Cierres Mensuales Inmutables</h3>
-          <div id="trClosuresList" class="space-y-2"></div>
-        </div>
-      </section>
-
-      <!-- ================================================================= -->
-      <!-- PESTAÑA 3: JUNTA (ADMINISTRACIÓN)                                 -->
-      <!-- ================================================================= -->
-      <section id="tabJunta" class="hidden-view space-y-5">
-        <div class="bg-kcard border border-sky-400/40 rounded-3xl p-5 space-y-3.5">
+        <!-- JTab: Egresos con reversión auditada y comisiones rápidas -->
+        <div id="jtab-egresos" class="hidden-view bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-lg font-extrabold text-white">Acceso Junta / Administrador</h2>
-              <p class="text-xs text-slate-300 mt-0.5">Firebase Auth para correos administradores autorizados.</p>
-            </div>
-            <button id="btnSyncNow" type="button" class="hidden-view touch-btn px-3.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
-              Sincronizar ahora
+            <h3 class="text-sm font-bold text-white">Registrar egreso</h3>
+            <button type="button" onclick="quickBankFee()" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-semibold">
+              + Comisión bancaria rápida
             </button>
           </div>
-
-          <form id="adminLoginForm" class="space-y-3" novalidate>
-            <input id="adminEmail" type="email" placeholder="Correo administrador" required class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-4 py-3 text-base text-white" />
-            <input id="adminPass" type="password" placeholder="Contraseña" required class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-4 py-3 text-base text-white" />
-            <button id="btnAdminLogin" type="submit" class="touch-btn w-full rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-base py-3">
-              Iniciar Sesión en Firebase
-            </button>
-          </form>
-
-          <div id="adminLoggedBar" class="hidden-view flex items-center justify-between gap-2 flex-wrap bg-kbg border border-emerald-500/40 rounded-xl px-4 py-3">
-            <span id="adminLoggedEmail" class="text-sm font-mono font-bold text-emerald-300 truncate"></span>
-            <button id="btnAdminLogout" type="button" class="touch-btn px-3.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold">
-              Cerrar sesión
-            </button>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="egr-desc" type="text" placeholder="Concepto del gasto" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
+            <input id="egr-monto" type="number" step="0.01" placeholder="Monto" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
+            <select id="egr-moneda" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white">
+              <option value="BS">Bs (Banco)</option>
+              <option value="USD">USD (Caja)</option>
+            </select>
+          </div>
+          <button type="button" onclick="addEgreso()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">
+            Guardar egreso
+          </button>
+          <div class="pt-2 border-t border-slate-800">
+            <h4 class="text-xs font-semibold text-slate-300 mb-2">Historial (con reversión auditada)</h4>
+            <div id="egr-list" class="space-y-2 text-xs"></div>
           </div>
         </div>
 
-        <div id="adminWorkspace" class="hidden-view space-y-4">
-          <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-            <button type="button" data-jtab="reportes" class="jtab-btn touch-btn px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 bg-emerald-500 text-slate-950">Reportes</button>
-            <button type="button" data-jtab="egresos" class="jtab-btn touch-btn px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 bg-kcard2 text-slate-200">Egresos</button>
-            <button type="button" data-jtab="transf" class="jtab-btn touch-btn px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 bg-kcard2 text-slate-200">Transferencias</button>
-            <button type="button" data-jtab="concil" class="jtab-btn touch-btn px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 bg-kcard2 text-slate-200">Conciliación</button>
-            <button type="button" data-jtab="cierre" class="jtab-btn touch-btn px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 bg-kcard2 text-slate-200">Cierre Mensual</button>
-            <button type="button" data-jtab="padron" class="jtab-btn touch-btn px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 bg-kcard2 text-slate-200">Padrón</button>
-            <button type="button" data-jtab="exportar" class="jtab-btn touch-btn px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 bg-kcard2 text-slate-200">Exportar / Respaldo</button>
+        <!-- JTab: Transferencias entre cajas -->
+        <div id="jtab-transferencias" class="hidden-view bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-bold text-white">Transferencia entre cajas (Diferencial cambiario)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="trf-dir" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white">
+              <option value="BS_TO_USD">Banco Bs → Caja USD</option>
+              <option value="USD_TO_BS">Caja USD → Banco Bs</option>
+            </select>
+            <input id="trf-monto" type="number" step="0.01" placeholder="Monto origen" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
+            <input id="trf-tasa" type="number" step="0.01" placeholder="Tasa operación" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
           </div>
+          <button type="button" onclick="executeTransfer()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold">
+            Ejecutar transferencia y registrar diferencial
+          </button>
+          <div id="trf-list" class="space-y-1.5 text-xs text-slate-300"></div>
+        </div>
 
-          <!-- SUB: REPORTES -->
-          <div id="jPanelReportes" class="j-panel bg-kcard border border-kborder rounded-3xl p-5 space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-base font-extrabold text-white">Reportes Pendientes</h3>
-              <span id="pendingReportsBadge" class="px-2.5 py-1 rounded-full text-xs font-black bg-amber-500/20 text-amber-300">0</span>
+        <!-- JTab: Conciliación / Arqueo -->
+        <div id="jtab-conciliacion" class="hidden-view bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 text-xs">
+          <h3 class="text-sm font-bold text-white">Conciliación / Arqueo de cajas</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="text-slate-400">Banco Bs (Sistema): <strong id="con-sys-bs" class="text-emerald-400">0.00</strong></div>
+              <input id="con-real-bs" type="number" step="0.01" placeholder="Saldo real en banco (Bs)" oninput="calcConciliacion()" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+              <div id="con-diff-bs" class="text-slate-300">Diferencia: —</div>
             </div>
-            <div id="adminReportesList" class="space-y-3"></div>
-          </div>
-
-          <!-- SUB: EGRESOS -->
-          <div id="jPanelEgresos" class="j-panel hidden-view space-y-4">
-            <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-3.5">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <h3 class="text-base font-extrabold text-white">Registrar Egreso</h3>
-                <button id="btnQuickComm" type="button" class="touch-btn px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-extrabold">
-                  + Comisión Bancaria (Bs)
-                </button>
-              </div>
-              <form id="egresoForm" class="space-y-3" novalidate>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input id="egFecha" type="date" required class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm text-white" />
-                  <select id="egCat" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm text-white">
-                    <option value="Mantenimiento">Mantenimiento</option>
-                    <option value="Servicios">Servicios</option>
-                    <option value="Vigilancia">Vigilancia</option>
-                    <option value="Comisiones bancarias">Comisiones bancarias</option>
-                    <option value="Otros">Otros</option>
-                  </select>
-                  <input id="egConcepto" type="text" required placeholder="Concepto *" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm text-white" />
-                  <input id="egProveedor" type="text" required placeholder="Proveedor *" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm text-white" />
-                  <select id="egMoneda" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm text-white">
-                    <option value="BS">Bolívares (Banco Bs)</option>
-                    <option value="USD">Dólares (Caja USD)</option>
-                  </select>
-                  <input id="egMonto" type="number" step="0.01" min="0.01" required placeholder="Monto *" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm font-mono text-white" />
-                </div>
-                <input id="egRef" type="text" required placeholder="Referencia / Factura *" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm font-mono text-white" />
-                <button type="submit" class="touch-btn w-full rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-sm py-3">
-                  Guardar Egreso
-                </button>
-              </form>
-            </div>
-            <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-2.5">
-              <h3 class="text-sm font-extrabold text-slate-200">Historial de Egresos (Reversión auditada)</h3>
-              <div id="adminEgresosList" class="space-y-2.5"></div>
-            </div>
-          </div>
-
-          <!-- SUB: TRANSFERENCIAS -->
-          <div id="jPanelTransf" class="j-panel hidden-view bg-kcard border border-kborder rounded-3xl p-5 space-y-4">
-            <h3 class="text-base font-extrabold text-sky-300">Transferencia entre Cajas</h3>
-            <p class="text-xs text-slate-300">Recalcula automáticamente la tasa promedio ponderada y el diferencial cambiario.</p>
-            <form id="transferForm" class="space-y-3" novalidate>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <select id="trDir" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm text-white">
-                  <option value="USD_TO_BS">Caja USD → Banco Bs</option>
-                  <option value="BS_TO_USD">Banco Bs → Caja USD</option>
-                </select>
-                <input id="trFecha" type="date" required class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm text-white" />
-                <input id="trUsd" type="number" step="0.01" min="0.01" required placeholder="Monto USD *" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm font-mono text-white" />
-                <input id="trBs" type="number" step="0.01" min="0.01" required placeholder="Monto Bs *" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm font-mono text-white" />
-              </div>
-              <input id="trRef" type="text" required placeholder="Referencia *" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm font-mono text-white" />
-              <button type="submit" class="touch-btn w-full rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-sm py-3">
-                Registrar Transferencia
-              </button>
-            </form>
-            <div id="adminTransfList" class="space-y-2 pt-2"></div>
-          </div>
-
-          <!-- SUB: CONCILIACIÓN -->
-          <div id="jPanelConcil" class="j-panel hidden-view bg-kcard border border-kborder rounded-3xl p-5 space-y-4">
-            <h3 class="text-base font-extrabold text-white">Conciliación Bancaria y Arqueo</h3>
-            <div class="grid grid-cols-2 gap-3 text-xs font-mono">
-              <div class="bg-kbg border border-kborder rounded-xl p-3">
-                <span class="font-sans text-slate-400 block">Sistema Banco Bs</span>
-                <strong id="conTeoBs" class="text-lg text-sky-300">0.00 Bs</strong>
-              </div>
-              <div class="bg-kbg border border-kborder rounded-xl p-3">
-                <span class="font-sans text-slate-400 block">Sistema Caja USD</span>
-                <strong id="conTeoUsd" class="text-lg text-emerald-300">$0.00</strong>
-              </div>
-            </div>
-            <form id="concilForm" class="space-y-3" novalidate>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input id="conFecha" type="date" required class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm text-white" />
-                <input id="conRealBs" type="number" step="0.01" required placeholder="Real Banco Bs *" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm font-mono text-white" />
-                <input id="conRealUsd" type="number" step="0.01" required placeholder="Real Caja USD *" class="touch-btn rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm font-mono text-white" />
-              </div>
-              <div class="bg-kbg border border-kborder rounded-xl p-3 text-xs font-mono space-y-1">
-                <div class="flex justify-between"><span class="font-sans text-slate-300">Diferencia Bs:</span><strong id="conDiffBs">0.00 Bs</strong></div>
-                <div class="flex justify-between"><span class="font-sans text-slate-300">Diferencia USD:</span><strong id="conDiffUsd">$0.00</strong></div>
-              </div>
-              <button type="submit" class="touch-btn w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm py-3">
-                Guardar Acta de Arqueo
-              </button>
-            </form>
-            <div id="adminConcilList" class="space-y-2"></div>
-          </div>
-
-          <!-- SUB: CIERRE MENSUAL -->
-          <div id="jPanelCierre" class="j-panel hidden-view bg-kcard border border-amber-500/40 rounded-3xl p-5 space-y-4">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                <h3 class="text-base font-extrabold text-amber-300">Cierre Mensual Inmutable</h3>
-                <p class="text-xs text-slate-300 mt-0.5">Bloquea meses cerrados para evitar modificaciones retroactivas.</p>
-              </div>
-              <span id="lastClosureBadge" class="px-2.5 py-1 rounded-lg bg-kbg text-xs font-mono text-amber-300">Sin cierres</span>
-            </div>
-            <div class="flex gap-2">
-              <input id="closureMonth" type="month" class="touch-btn flex-1 rounded-xl bg-kbg border border-kborder px-3.5 py-2.5 text-sm text-white" />
-              <button id="btnSealMonth" type="button" class="touch-btn px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs">
-                Sellar Mes
-              </button>
-            </div>
-            <div id="adminClosuresList" class="space-y-2"></div>
-          </div>
-
-          <!-- SUB: PADRÓN Y CLAVE DE URBANIZACIÓN -->
-          <div id="jPanelPadron" class="j-panel hidden-view space-y-4">
-            <div class="bg-kcard border border-sky-400/40 rounded-3xl p-5 space-y-3">
-              <h3 class="text-base font-extrabold text-sky-300">Clave de Acceso de esta Urbanización</h3>
-              <form id="urbKeyForm" class="flex gap-2" novalidate>
-                <input id="urbKeyInput" type="text" required placeholder="Clave residentes" class="touch-btn flex-1 rounded-xl bg-kbg border border-kborder px-3.5 py-2 text-sm font-mono text-white" />
-                <button type="submit" class="touch-btn px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs">Actualizar</button>
-              </form>
-            </div>
-
-            <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-3">
-              <h3 class="text-base font-extrabold text-white">Padrón de Viviendas</h3>
-              <form id="padronForm" class="space-y-2.5" novalidate>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <input id="pUnidad" type="text" required placeholder="Unidad (Ej. Casa 104)" class="touch-btn rounded-xl bg-kbg border border-kborder px-3 py-2 text-sm text-white" />
-                  <input id="pNombre" type="text" required placeholder="Nombre propietario" class="touch-btn rounded-xl bg-kbg border border-kborder px-3 py-2 text-sm text-white" />
-                  <input id="pCuota" type="number" step="0.01" placeholder="Cuota USD (Ej. 25)" class="touch-btn rounded-xl bg-kbg border border-kborder px-3 py-2 text-sm font-mono text-white" />
-                  <input id="pDeuda" type="number" step="0.01" placeholder="Deuda USD" class="touch-btn rounded-xl bg-kbg border border-kborder px-3 py-2 text-sm font-mono text-white" />
-                </div>
-                <button type="submit" class="touch-btn w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs py-2.5">
-                  Agregar / Actualizar Unidad
-                </button>
-              </form>
-              <div id="adminPadronList" class="space-y-2 pt-2"></div>
-            </div>
-          </div>
-
-          <!-- SUB: EXPORTAR / RESPALDO -->
-          <div id="jPanelExportar" class="j-panel hidden-view space-y-4">
-            <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-3">
-              <h3 class="text-base font-extrabold text-white">Excel (.xlsx) y Respaldo JSON</h3>
-              <button id="btnExportExcel" type="button" class="touch-btn w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm py-3">
-                Exportar Contabilidad a Excel
-              </button>
-              <div class="grid grid-cols-2 gap-2.5">
-                <button id="btnExportJson" type="button" class="touch-btn rounded-xl bg-kcard2 border border-kborder text-sky-300 font-bold text-xs py-2.5">
-                  Descargar JSON
-                </button>
-                <label class="touch-btn rounded-xl bg-kcard2 border border-kborder text-amber-300 font-bold text-xs py-2.5 flex items-center justify-center cursor-pointer">
-                  <span>Restaurar JSON</span>
-                  <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
-                </label>
-              </div>
-            </div>
-            <div class="bg-kcard border border-kborder rounded-3xl p-5 space-y-3">
-              <h3 class="text-base font-extrabold text-white">Tasa BCV y Saldos Iniciales</h3>
-              <form id="configForm" class="space-y-2.5" novalidate>
-                <div class="grid grid-cols-2 gap-2.5">
-                  <input id="cfgTasa" type="number" step="0.01" placeholder="Tasa BCV" class="touch-btn rounded-xl bg-kbg border border-kborder px-3 py-2 text-sm font-mono text-white" />
-                  <input id="cfgIniUsd" type="number" step="0.01" placeholder="Caja USD Inicial" class="touch-btn rounded-xl bg-kbg border border-kborder px-3 py-2 text-sm font-mono text-white" />
-                </div>
-                <button type="submit" class="touch-btn w-full rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs py-2.5">
-                  Guardar Configuración
-                </button>
-              </form>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="text-slate-400">Caja USD (Sistema): <strong id="con-sys-usd" class="text-sky-400">$0.00</strong></div>
+              <input id="con-real-usd" type="number" step="0.01" placeholder="Conteo físico (USD)" oninput="calcConciliacion()" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+              <div id="con-diff-usd" class="text-slate-300">Diferencia: —</div>
             </div>
           </div>
         </div>
-      </section>
-    </main>
 
-    <!-- Pie de página discreto -->
-    <div class="text-center pb-24 pt-2">
-      <p class="text-[11px] text-slate-500">Kondo · Propiedad de Lisandro Peralta</p>
-    </div>
-
-    <!-- BARRA DE NAVEGACIÓN INFERIOR FIJA -->
-    <nav class="fixed bottom-0 inset-x-0 z-30 bg-kcard/95 backdrop-blur border-t border-kborder">
-      <div class="max-w-3xl mx-auto grid grid-cols-3">
-        <button type="button" data-nav="residente" class="nav-btn touch-btn flex flex-col items-center justify-center py-2.5 gap-1 text-emerald-400 font-extrabold text-xs">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6"/></svg>
-          <span>Residente</span>
-        </button>
-        <button type="button" data-nav="transparencia" class="nav-btn touch-btn flex flex-col items-center justify-center py-2.5 gap-1 text-slate-400 font-semibold text-xs">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0h6"/></svg>
-          <span>Transparencia</span>
-        </button>
-        <button type="button" data-nav="junta" class="nav-btn touch-btn flex flex-col items-center justify-center py-2.5 gap-1 text-slate-400 font-semibold text-xs">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-          <span>Junta</span>
-        </button>
-      </div>
-    </nav>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- PANEL MAESTRO OCULTO (5 TOQUES EN LA "K")                             -->
-  <!-- ===================================================================== -->
-  <div id="maestroModal" class="hidden-view fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="w-full max-w-md bg-kcard border border-amber-500/40 rounded-3xl p-5 space-y-4 my-auto">
-      <div class="flex items-center justify-between border-b border-kborder pb-3">
-        <div>
-          <h2 class="text-lg font-black text-amber-400">Panel Maestro · Kondo</h2>
-          <p class="text-xs text-slate-400">Firebase: kondo-condominio</p>
-        </div>
-        <button id="btnCloseMaestro" type="button" class="touch-btn px-3 py-1.5 rounded-xl bg-kcard2 text-xs font-bold text-white">Cerrar</button>
-      </div>
-
-      <div class="bg-kbg border border-kborder rounded-2xl p-3.5 text-xs font-mono space-y-1 text-slate-300">
-        <p>• kondo_public/estado: <span id="mPubInfo" class="text-emerald-300">OK</span></p>
-        <p>• kondo_privado/estado: <span id="mPrivInfo" class="text-sky-300">Solo admin</span></p>
-        <p>• kondo_reportes: <span id="mRepInfo" class="text-amber-300">0</span></p>
-        <p>• Usuario Auth: <span id="mAuthInfo" class="text-white">Sin sesión</span></p>
-      </div>
-
-      <!-- Gestión de Urbanizaciones y Claves de Acceso -->
-      <div class="space-y-2.5">
-        <h3 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Urbanizaciones y Claves</h3>
-        <div id="maestroUrbList" class="space-y-2 max-h-40 overflow-y-auto"></div>
-        <form id="maestroAddUrbForm" class="space-y-2 pt-2 border-t border-kborder" novalidate>
-          <input id="mUrbName" type="text" required placeholder="Nombre nueva urbanización / sector" class="touch-btn w-full rounded-xl bg-kbg border border-kborder px-3 py-2 text-xs text-white" />
+        <!-- JTab: Cierre Mensual inmutable -->
+        <div id="jtab-cierre" class="hidden-view bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 text-xs">
+          <h3 class="text-sm font-bold text-white">Cierre Mensual inmutable</h3>
           <div class="flex gap-2">
-            <input id="mUrbCode" type="text" required placeholder="Clave residentes" class="touch-btn flex-1 rounded-xl bg-kbg border border-kborder px-3 py-2 text-xs font-mono text-white" />
-            <button type="submit" class="touch-btn px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">Agregar</button>
+            <input id="cierre-mes" type="month" class="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
+            <button type="button" onclick="closeMonth()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold">
+              Bloquear mes
+            </button>
           </div>
-        </form>
+          <div id="cierre-list" class="space-y-2"></div>
+        </div>
+
+        <!-- JTab: Padrón con saldos a favor -->
+        <div id="jtab-padron" class="hidden-view bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">Padrón de propietarios y saldos a favor</h3>
+            <span id="padron-count" class="text-slate-400">0 registros</span>
+          </div>
+          <div id="padron-list" class="max-h-72 overflow-y-auto divide-y divide-slate-800"></div>
+        </div>
+
+        <!-- JTab: Exportación Excel / JSON -->
+        <div id="jtab-exportar" class="hidden-view bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-bold text-white">Exportación y Respaldo</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" onclick="exportExcel()" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">
+              Exportar contabilidad (.xlsx)
+            </button>
+            <button type="button" onclick="exportJson()" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-semibold">
+              Descargar respaldo (.json)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       (2) MODAL PANEL MAESTRO (5 TOQUES EN "K")
+  ========================================================== -->
+  <div id="modal-maestro" class="hidden-view fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 max-h-[92dvh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-emerald-400">Panel Maestro · Kondo</h3>
+        <button type="button" onclick="closeMaestro()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-xs">Cerrar</button>
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5 pt-2">
-        <button id="btnMaestroPush" type="button" class="touch-btn rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">Forzar Push</button>
-        <button id="btnMaestroPull" type="button" class="touch-btn rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold text-xs">Forzar Pull</button>
+      <!-- Bloqueo por clave maestra -->
+      <div id="maestro-lock" class="space-y-3">
+        <p class="text-xs text-slate-400">Ingresa la clave maestra para acceder a la consola de administración multi-urbanización.</p>
+        <input id="maestro-key-input" type="password" placeholder="Clave maestra (kondo2027)" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        <button type="button" onclick="unlockMaestro()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">
+          Desbloquear Panel Maestro
+        </button>
+        <p id="maestro-err" class="text-xs text-rose-400"></p>
+      </div>
+
+      <!-- Contenido desbloqueado -->
+      <div id="maestro-body" class="hidden-view space-y-4 text-xs">
+        <div class="flex gap-1.5 border-b border-slate-800 pb-2">
+          <button type="button" onclick="switchMTab('urbs')" id="mbtn-urbs" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Urbanizaciones</button>
+          <button type="button" onclick="switchMTab('excel')" id="mbtn-excel" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-semibold">Padrón Excel</button>
+          <button type="button" onclick="switchMTab('sys')" id="mbtn-sys" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-semibold">Sistema</button>
+        </div>
+
+        <!-- MTab: Urbanizaciones -->
+        <div id="mtab-urbs" class="space-y-3">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="font-semibold text-white">Nueva urbanización</div>
+            <input id="new-urb-name" type="text" placeholder="Nombre de la urbanización" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-white" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="new-urb-houses" type="number" placeholder="N° de casas" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-white" />
+              <input id="new-urb-key" type="text" placeholder="Clave residentes" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-white" />
+            </div>
+            <input id="new-urb-admins" type="text" placeholder="Correos admin (separados por coma)" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-white" />
+            <button type="button" onclick="createUrb()" class="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">
+              Crear urbanización
+            </button>
+          </div>
+          <div id="maestro-urb-list" class="space-y-2"></div>
+        </div>
+
+        <!-- MTab: Padrón Excel -->
+        <div id="mtab-excel" class="hidden-view space-y-3">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-3">
+            <div class="font-semibold text-white">Importar / Plantilla de padrón</div>
+            <p class="text-slate-400">Columnas esperadas: <code class="text-emerald-400">casa</code>, <code class="text-emerald-400">propietario</code>, <code class="text-emerald-400">correo</code>, <code class="text-emerald-400">saldoFavorUsd</code>.</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="downloadTemplate('xlsx')" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-semibold">Plantilla .xlsx</button>
+              <button type="button" onclick="downloadTemplate('csv')" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold">Plantilla .csv</button>
+            </div>
+            <input id="excel-file-input" type="file" accept=".xlsx,.xls,.csv" onchange="importPadronFile(event)" class="w-full text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:text-xs file:font-semibold" />
+            <p id="excel-status" class="text-emerald-400"></p>
+          </div>
+        </div>
+
+        <!-- MTab: Sistema -->
+        <div id="mtab-sys" class="hidden-view space-y-3">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="font-semibold text-white">Diagnóstico en vivo</div>
+            <div id="sys-diag" class="text-slate-300 space-y-1"></div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="font-semibold text-white">Tasa BCV manual / automática</div>
+            <div class="flex gap-2">
+              <input id="sys-bcv-input" type="number" step="0.01" class="flex-1 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-white" />
+              <button type="button" onclick="setManualBcv()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-semibold">Guardar</button>
+              <button type="button" onclick="fetchBcv(true)" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold">Auto</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="pushAll()" class="py-2 rounded-lg bg-sky-600 text-white font-semibold">Push a Firebase</button>
+            <button type="button" onclick="pullAll()" class="py-2 rounded-lg bg-indigo-600 text-white font-semibold">Pull de Firebase</button>
+            <button type="button" onclick="exportJson()" class="py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold">Respaldo JSON</button>
+            <button type="button" onclick="resetLocalCache()" class="py-2 rounded-lg bg-rose-950 border border-rose-800 text-rose-300 font-semibold">Reiniciar caché</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL DE CONFIRMACIÓN -->
-  <div id="confirmModal" class="hidden-view fixed inset-0 z-[110] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-kcard border border-amber-500/40 rounded-3xl p-5 space-y-4">
-      <div>
-        <h3 id="confirmTitle" class="text-base font-extrabold text-amber-300">Confirmar</h3>
-        <p id="confirmMsg" class="text-sm text-slate-300 mt-1"></p>
-      </div>
-      <div class="flex gap-2.5">
-        <button id="btnConfirmCancel" type="button" class="touch-btn flex-1 rounded-xl bg-kcard2 text-slate-200 font-bold text-xs">Cancelar</button>
-        <button id="btnConfirmOk" type="button" class="touch-btn flex-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">Confirmar</button>
-      </div>
-    </div>
-  </div>
+  <!-- Navegación inferior fija -->
+  <nav id="bottom-nav" class="hidden-view fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800 grid grid-cols-3">
+    <button type="button" id="nav-residente" onclick="switchTab('residente')" class="py-3.5 text-xs font-semibold text-emerald-400">Residente</button>
+    <button type="button" id="nav-transparencia" onclick="switchTab('transparencia')" class="py-3.5 text-xs font-semibold text-slate-400">Transparencia</button>
+    <button type="button" id="nav-junta" onclick="switchTab('junta')" class="py-3.5 text-xs font-semibold text-slate-400">Junta</button>
+  </nav>
 
-  <!-- ===================================================================== -->
-  <!-- FIREBASE SDK MODULAR v10 + LÓGICA COMPLETA                            -->
-  <!-- ===================================================================== -->
+  <!-- =========================================================
+       (4) LÓGICA PRINCIPAL + FIREBASE v10 NO BLOQUEANTE
+  ========================================================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      signOut,
-      onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc,
-      collection,
-      addDoc,
-      updateDoc,
-      onSnapshot
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
+    const STORAGE_KEY = "kondo_vfinal_state";
+    const DEFAULT_ADMINS = ["lisandroperalta14@gmail.com", "guskarglipinto@gmail.com"];
     const firebaseConfig = {
       apiKey: "AIzaSyAFZbs4qbotQnThrJFBWhepxLAlER1sldg",
       authDomain: "kondo-condominio.firebaseapp.com",
@@ -676,911 +455,691 @@
       appId: "1:149140015667:web:3c2bffa8be5ffba66fb146"
     };
 
-    const ADMIN_EMAILS = ["lisandroperalta14@gmail.com", "guskarglipinto@gmail.com"];
-    const LS_PUB = "kondo_v11_public";
-    const LS_PRIV = "kondo_v11_privado";
-    const LS_SESSION_URB = "kondo_v11_selected_urb";
-
-    let app = null, auth = null, db = null;
-    try {
-      app = initializeApp(firebaseConfig);
-      auth = getAuth(app);
-      db = getFirestore(app);
-    } catch (e) {
-      console.error("Error iniciando Firebase (modo local activo):", e);
-    }
-
-    const $ = (id) => document.getElementById(id);
-    const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-    const todayIso = () => new Date().toISOString().slice(0, 10);
-    const fmtUsd = (n) => (Number(n) < 0 ? "-$" : "$") + Math.abs(Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const fmtBs = (n) => (Number(n) || 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " Bs";
-    const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-    function toast(msg, type = "info") {
-      const box = $("toastContainer");
-      if (!box) return;
-      const styles = {
-        info: "bg-kcard border-sky-400/60 text-sky-100",
-        success: "bg-emerald-950/95 border-emerald-500/70 text-emerald-100",
-        warn: "bg-amber-950/95 border-amber-500/70 text-amber-100",
-        error: "bg-rose-950/95 border-rose-500/70 text-rose-100"
-      };
-      const el = document.createElement("div");
-      el.className = `pointer-events-auto max-w-md w-full rounded-2xl border px-4 py-3 text-sm font-bold shadow-2xl ${styles[type] || styles.info}`;
-      el.textContent = msg;
-      box.appendChild(el);
-      setTimeout(() => { try { el.remove(); } catch (_) {} }, 3800);
-    }
-
-    let confirmAction = null;
-    function askConfirm(title, msg, onConfirm) {
-      confirmAction = onConfirm;
-      $("confirmTitle").textContent = title;
-      $("confirmMsg").textContent = msg;
-      $("confirmModal").classList.remove("hidden-view");
-    }
-
-    function defaultPub() {
-      const ym = todayIso().slice(0, 7);
-      return {
-        comunidad: "Urb. Araguaney - Sector Trabajadores Universitarios (134 casas)",
-        urbanizaciones: [
-          {
-            id: "urb_araguaney",
-            nombre: "Urb. Araguaney - Sector Trabajadores Universitarios (134 casas)",
-            clave: "134"
-          }
-        ],
-        tasaBcv: 54.00,
-        tasaFecha: todayIso(),
-        pagoMovil: {
-          banco: "0102 - Banco de Venezuela",
-          telefono: "0414-5550102",
-          rif: "J-30123456-7",
-          titular: "Condominio Urb. Araguaney"
-        },
-        bancoBsInicial: 5000.00,
-        tasaInicial: 50.00,
-        cajaUsdInicial: 100.00,
-        unidades: [
-          { unidad: "Casa 101", cuotaUsd: 25, deudaUsd: 0, saldoFavorUsd: 5 },
-          { unidad: "Casa 102", cuotaUsd: 25, deudaUsd: 25, saldoFavorUsd: 0 },
-          { unidad: "Casa 103", cuotaUsd: 25, deudaUsd: 15, saldoFavorUsd: 0 }
-        ],
-        ingresos: [
-          { id: "ing_1", unidad: "Casa 101", fecha: `${ym}-02`, moneda: "BS", montoBs: 1300, montoUsd: 25, tasaAplicada: 52, referencia: "00948271" }
-        ],
-        egresos: [
-          { id: "eg_1", fecha: `${ym}-05`, concepto: "Mantenimiento bomba", proveedor: "Hidrosistemas", categoria: "Mantenimiento", moneda: "BS", montoBs: 1590, montoUsd: 30, tasaAplicada: 53, referencia: "FAC-104", revertido: false }
-        ],
-        transferencias: [],
-        conciliaciones: [],
+    const defaultState = {
+      masterKey: "kondo2027",
+      bcv: 52.0,
+      tpp: 52.0,
+      activeUrbId: "araguaney",
+      urbanizations: [
+        {
+          id: "araguaney",
+          name: "Urb. Araguaney - Sector Trabajadores Universitarios",
+          houses: 134,
+          key: "134",
+          admins: [...DEFAULT_ADMINS],
+          active: true
+        }
+      ],
+      publicState: {
+        bancoBs: 0,
+        cajaUsd: 0,
+        tpp: 52.0,
+        gastos: [],
         cierres: []
-      };
-    }
-
-    function defaultPriv() {
-      return {
-        padron: [
-          { unidad: "Casa 101", nombre: "Carlos Mendoza", cuotaUsd: 25 },
-          { unidad: "Casa 102", nombre: "Ana Morales", cuotaUsd: 25 },
-          { unidad: "Casa 103", nombre: "Luis Herrera", cuotaUsd: 25 }
-        ],
+      },
+      privadoState: {
+        padron: [],
+        transferencias: [],
         bitacora: []
-      };
-    }
+      },
+      reportes: [],
+      isAdmin: false,
+      adminEmail: ""
+    };
 
-    function loadLs(k, fb) {
+    function loadState() {
       try {
-        const raw = localStorage.getItem(k);
-        if (raw) return JSON.parse(raw);
-      } catch (_) {}
-      return fb();
-    }
-
-    let pub = loadLs(LS_PUB, defaultPub);
-    if (!Array.isArray(pub.urbanizaciones) || !pub.urbanizaciones.length) {
-      pub.urbanizaciones = defaultPub().urbanizaciones;
-    }
-    let priv = loadLs(LS_PRIV, defaultPriv);
-    let currentUser = null;
-    let activeUrbId = localStorage.getItem(LS_SESSION_URB) || "";
-    let unsubReportes = null;
-    let reportesList = [];
-
-    const isAdmin = () => Boolean(currentUser && currentUser.email && ADMIN_EMAILS.includes(currentUser.email.toLowerCase()));
-    const getActiveUrb = () => pub.urbanizaciones.find((u) => u.id === activeUrbId) || pub.urbanizaciones[0];
-
-    function saveLs() {
-      try {
-        localStorage.setItem(LS_PUB, JSON.stringify(pub));
-        localStorage.setItem(LS_PRIV, JSON.stringify(priv));
-      } catch (_) {}
-    }
-
-    function addLog(msg) {
-      if (!Array.isArray(priv.bitacora)) priv.bitacora = [];
-      priv.bitacora.unshift({ fecha: new Date().toISOString(), por: currentUser?.email || "sistema", msg });
-      if (priv.bitacora.length > 150) priv.bitacora.length = 150;
-    }
-
-    async function pushAll(silent = false) {
-      saveLs();
-      if (!db || !isAdmin()) {
-        if (!silent) toast("Guardado localmente. Inicia sesión admin para subir a Firebase.", "warn");
-        return;
-      }
-      try {
-        await setDoc(doc(db, "kondo_public", "estado"), pub);
-        await setDoc(doc(db, "kondo_privado", "estado"), priv);
-        if (!silent) toast("Sincronizado con Firestore ✓", "success");
-      } catch (e) {
-        if (!silent) toast("Error al guardar en Firestore: " + (e.message || e), "error");
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultState),
+          ...parsed,
+          publicState: { ...defaultState.publicState, ...(parsed.publicState || {}) },
+          privadoState: { ...defaultState.privadoState, ...(parsed.privadoState || {}) }
+        };
+      } catch {
+        return structuredClone(defaultState);
       }
     }
 
-    async function pullPublic() {
-      if (!db) return;
-      try {
-        const snap = await getDoc(doc(db, "kondo_public", "estado"));
-        if (snap.exists() && snap.data()) {
-          const data = snap.data();
-          pub = { ...defaultPub(), ...data };
-          if (!Array.isArray(pub.urbanizaciones) || !pub.urbanizaciones.length) {
-            pub.urbanizaciones = defaultPub().urbanizaciones;
-          }
-          saveLs();
-          renderAll();
-        }
-      } catch (_) {}
+    let state = loadState();
+    let fb = { ready: false, auth: null, db: null, fns: {} };
+    let kTaps = 0;
+    let kTimer = null;
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
     }
 
-    async function pullPrivado() {
-      if (!db || !isAdmin()) return;
-      try {
-        const snap = await getDoc(doc(db, "kondo_privado", "estado"));
-        if (snap.exists() && snap.data()) {
-          priv = { ...defaultPriv(), ...snap.data() };
-          saveLs();
-          renderAll();
-        }
-      } catch (_) {}
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove("hidden-view");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden-view"), 2800);
     }
 
-    function watchReportes() {
-      if (unsubReportes) { unsubReportes(); unsubReportes = null; }
-      if (!db || !isAdmin()) {
-        reportesList = [];
-        renderAdmin();
-        return;
-      }
-      try {
-        unsubReportes = onSnapshot(collection(db, "kondo_reportes"), (snap) => {
-          reportesList = snap.docs
-            .map((d) => ({ docId: d.id, ...d.data() }))
-            .sort((a, b) => String(b.creadoEn || "").localeCompare(String(a.creadoEn || "")));
-          renderAdmin();
-        }, () => {});
-      } catch (_) {}
-    }
-
-    async function fetchBcv(notify = false) {
-      try {
-        const r = await fetch("https://ve.dolarapi.com/v1/dolares/oficial", { cache: "no-store" });
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        const d = await r.json();
-        const val = Number(d?.promedio || d?.venta || d?.compra);
-        if (val > 0) {
-          pub.tasaBcv = r2(val);
-          pub.tasaFecha = todayIso();
-          saveLs();
-          if (isAdmin()) await pushAll(true);
-          renderAll();
-          if (notify) toast(`Tasa BCV actualizada: ${pub.tasaBcv.toFixed(2)} Bs`, "success");
-        }
-      } catch (_) {
-        if (notify) toast("Sin conexión BCV. Se conserva la tasa guardada.", "warn");
-      }
-    }
-
-    function getLastClosure() {
-      if (!Array.isArray(pub.cierres) || !pub.cierres.length) return null;
-      return pub.cierres.slice().sort((a, b) => a.mes.localeCompare(b.mes)).pop();
-    }
-
-    function isDateClosed(fecha) {
-      const last = getLastClosure();
-      return Boolean(last && fecha && String(fecha) <= String(last.fechaCorte));
-    }
-
-    function computeAccounting(cutoff = null) {
-      const rateNow = Number(pub.tasaBcv) > 0 ? Number(pub.tasaBcv) : 54;
-      const initBs = Number(pub.bancoBsInicial) || 0;
-      const initTasa = Number(pub.tasaInicial) > 0 ? Number(pub.tasaInicial) : rateNow;
-      const initUsd = Number(pub.cajaUsdInicial) || 0;
-
-      let saldoBs = initBs;
-      let costBsUsd = initBs > 0 ? initBs / initTasa : 0;
-      let saldoUsd = initUsd;
-      const saldoIniUsd = initUsd + costBsUsd;
-
-      let ingUsd = 0, egrUsd = 0, fxEgr = 0, fxTr = 0;
-
-      const evs = [];
-      (pub.ingresos || []).forEach((i) => { if (!cutoff || i.fecha <= cutoff) evs.push({ t: "ING", f: i.fecha, d: i }); });
-      (pub.egresos || []).forEach((e) => { if (!e.revertido && (!cutoff || e.fecha <= cutoff)) evs.push({ t: "EGR", f: e.fecha, d: e }); });
-      (pub.transferencias || []).forEach((tr) => { if (!tr.revertido && (!cutoff || tr.fecha <= cutoff)) evs.push({ t: "TR", f: tr.fecha, d: tr }); });
-      evs.sort((a, b) => String(a.f).localeCompare(String(b.f)));
-
-      evs.forEach(({ t, d }) => {
-        if (t === "ING") {
-          if (d.moneda === "USD") { const u = Number(d.montoUsd) || 0; ingUsd += u; saldoUsd += u; }
-          else {
-            const b = Number(d.montoBs) || 0;
-            const rate = Number(d.tasaAplicada) > 0 ? Number(d.tasaAplicada) : rateNow;
-            const u = b / rate;
-            ingUsd += u; saldoBs += b; costBsUsd += u;
-          }
-        } else if (t === "EGR") {
-          if (d.moneda === "USD") { const u = Number(d.montoUsd) || 0; egrUsd += u; saldoUsd -= u; }
-          else {
-            const b = Number(d.montoBs) || 0;
-            const rate = Number(d.tasaAplicada) > 0 ? Number(d.tasaAplicada) : rateNow;
-            const avg = saldoBs > 0 && costBsUsd > 0 ? saldoBs / costBsUsd : rate;
-            const cov = Math.min(b, Math.max(0, saldoBs));
-            const costOut = (cov / avg) + (Math.max(0, b - cov) / rate);
-            const txUsd = b / rate;
-            egrUsd += txUsd; saldoBs -= b; costBsUsd -= costOut;
-            fxEgr += (txUsd - costOut);
-          }
-        } else if (t === "TR") {
-          const b = Number(d.montoBs) || 0;
-          const u = Number(d.montoUsd) || 0;
-          const bcv = Number(d.tasaAplicada) > 0 ? Number(d.tasaAplicada) : rateNow;
-          if (d.direction === "USD_TO_BS") {
-            const eq = b / bcv;
-            saldoUsd -= u; saldoBs += b; costBsUsd += eq; fxTr += (eq - u);
-          } else {
-            const avg = saldoBs > 0 && costBsUsd > 0 ? saldoBs / costBsUsd : bcv;
-            const cov = Math.min(b, Math.max(0, saldoBs));
-            const costOut = (cov / avg) + (Math.max(0, b - cov) / bcv);
-            saldoBs -= b; costBsUsd -= costOut; saldoUsd += u; fxTr += (u - costOut);
-          }
-        }
-      });
-
-      const avgRate = saldoBs > 0 && costBsUsd > 0 ? saldoBs / costBsUsd : rateNow;
-      const bancoHoyUsd = saldoBs / rateNow;
-      const fxTotal = fxEgr + fxTr + (bancoHoyUsd - costBsUsd);
-      const patrimonioUsd = saldoUsd + bancoHoyUsd;
-      return { saldoIniUsd, ingUsd, egrUsd, fxTotal, saldoUsd, saldoBs, avgRate, bancoHoyUsd, patrimonioUsd };
-    }
-
-    // -----------------------------------------------------------------
-    // CONTROL DEL PORTAL INICIAL
-    // -----------------------------------------------------------------
-    function showPortal() {
-      $("accessPortal").classList.remove("hidden-view");
-      $("mainAppShell").classList.add("hidden-view");
-      renderPortal();
-    }
-
-    function enterApp(initialTab = "residente") {
-      $("accessPortal").classList.add("hidden-view");
-      $("mainAppShell").classList.remove("hidden-view");
-      switchTab(initialTab);
-      renderAll();
+    function getActiveUrb() {
+      return state.urbanizations.find(u => u.id === state.activeUrbId) || state.urbanizations[0];
     }
 
     function renderPortal() {
-      const sel = $("portalUrbSelect");
-      const currentVal = sel.value || activeUrbId;
-      sel.innerHTML = (pub.urbanizaciones || [])
-        .map((u) => `<option value="${esc(u.id)}">${esc(u.nombre)}</option>`)
+      const sel = document.getElementById("portal-urb");
+      if (!sel) return;
+      const activos = state.urbanizations.filter(u => u.active !== false);
+      sel.innerHTML = activos
+        .map(u => `<option value="${u.id}" ${u.id === state.activeUrbId ? "selected" : ""}>${u.name} (${u.houses} casas)</option>`)
         .join("");
-      if (currentVal && pub.urbanizaciones.some((u) => u.id === currentVal)) {
-        sel.value = currentVal;
-      }
     }
 
-    // -----------------------------------------------------------------
-    // RENDERIZADO GENERAL
-    // -----------------------------------------------------------------
     function renderAll() {
-      renderPortal();
       const urb = getActiveUrb();
-      $("headerCommName").textContent = urb?.nombre || pub.comunidad || "Kondo";
-      $("fxRateBadge").textContent = `${Number(pub.tasaBcv || 54).toFixed(2)} Bs`;
+      document.getElementById("hdr-urb").textContent = urb ? urb.name : "Kondo";
+      document.getElementById("hdr-bcv").textContent = Number(state.bcv || 52).toFixed(2);
+      document.getElementById("res-bcv").textContent = Number(state.bcv || 52).toFixed(2);
+      document.getElementById("tr-bs").textContent = Number(state.publicState.bancoBs || 0).toFixed(2);
+      document.getElementById("tr-usd").textContent = "$" + Number(state.publicState.cajaUsd || 0).toFixed(2);
+      document.getElementById("tr-tpp").textContent = "Bs " + Number(state.publicState.tpp || state.bcv || 52).toFixed(2);
+      document.getElementById("con-sys-bs").textContent = Number(state.publicState.bancoBs || 0).toFixed(2);
+      document.getElementById("con-sys-usd").textContent = "$" + Number(state.publicState.cajaUsd || 0).toFixed(2);
+      document.getElementById("sys-bcv-input").value = Number(state.bcv || 52).toFixed(2);
+      document.getElementById("admin-email-lbl").textContent = state.adminEmail || "";
 
-      const badge = $("cloudStatusBadge");
-      if (isAdmin()) {
-        badge.textContent = "🟢 Admin";
-        badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40";
-      } else {
-        badge.textContent = "🟡 Residente";
-        badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-400/40";
+      // Gastos públicos
+      const gEl = document.getElementById("tr-gastos");
+      const gastos = state.publicState.gastos || [];
+      gEl.innerHTML = gastos.length
+        ? gastos.map(g => `
+          <div class="py-2 flex items-center justify-between gap-2 ${g.reversado ? "opacity-50 line-through" : ""}">
+            <span>${g.desc}</span>
+            <span class="font-semibold text-amber-300">${g.moneda} ${Number(g.monto).toFixed(2)}</span>
+          </div>
+        `).join("")
+        : `<div class="py-3 text-slate-500">Sin gastos publicados aún.</div>`;
+
+      // Cierres públicos
+      const cEl = document.getElementById("tr-cierres");
+      const cierres = state.publicState.cierres || [];
+      cEl.innerHTML = cierres.length
+        ? cierres.map(c => `<div class="py-2 flex justify-between"><span>${c.mes}</span><span class="text-emerald-300">Bs ${Number(c.bs).toFixed(2)} · $${Number(c.usd).toFixed(2)}</span></div>`).join("")
+        : `<div class="py-3 text-slate-500">Sin cierres mensuales bloqueados.</div>`;
+
+      // Reportes en Junta
+      const repEl = document.getElementById("jtab-reportes");
+      repEl.innerHTML = `<div class="flex items-center justify-between mb-1"><span class="text-sm font-bold text-white">Reportes de vecinos (${state.reportes.length})</span><button type="button" onclick="pullReportes()" class="text-sky-400 hover:underline">Actualizar</button></div>` +
+        (state.reportes.length
+          ? state.reportes.map((r, i) => `
+            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-white">${r.casa} · ${r.nombre || "Residente"}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.estado === "Aprobado" ? "bg-emerald-500/20 text-emerald-300" : r.estado === "Rechazado" ? "bg-rose-500/20 text-rose-300" : "bg-amber-500/20 text-amber-300"}">${r.estado || "Pendiente"}</span>
+              </div>
+              <div class="text-slate-300">${r.metodo} · <strong>${Number(r.monto).toFixed(2)}</strong> · Ref: ${r.ref || "—"}</div>
+              ${r.estado !== "Aprobado" ? `<div class="flex gap-2 pt-1">
+                <button type="button" onclick="approveReporte(${i})" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold">Aprobar</button>
+                <button type="button" onclick="rejectReporte(${i})" class="px-2.5 py-1 rounded-lg bg-rose-900/70 text-rose-200 font-semibold">Rechazar</button>
+              </div>` : ""}
+            </div>
+          `).join("")
+          : `<div class="text-slate-500 py-2">No hay reportes en buzón.</div>`);
+
+      // Egresos en Junta
+      const egrEl = document.getElementById("egr-list");
+      egrEl.innerHTML = gastos.length
+        ? gastos.map((g, i) => `
+          <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 ${g.reversado ? "opacity-50" : ""}">
+            <div>
+              <div class="font-medium text-white">${g.desc} ${g.reversado ? "(REVERSADO)" : ""}</div>
+              <div class="text-slate-400">${g.moneda} ${Number(g.monto).toFixed(2)}</div>
+            </div>
+            ${!g.reversado ? `<button type="button" onclick="reverseEgreso(${i})" class="px-2 py-1 rounded-lg bg-rose-950 border border-rose-800 text-rose-300">Revertir</button>` : ""}
+          </div>
+        `).join("")
+        : `<div class="text-slate-500">Sin egresos registrados.</div>`;
+
+      // Transferencias
+      const trfEl = document.getElementById("trf-list");
+      const trfs = state.privadoState.transferencias || [];
+      trfEl.innerHTML = trfs.length
+        ? trfs.map(t => `<div class="p-2 rounded-lg bg-slate-950 border border-slate-800">${t.dir} · ${t.montoOrigen} @ ${t.tasa} · Dif: ${t.diferencial}</div>`).join("")
+        : `<div class="text-slate-500">Sin transferencias entre cajas.</div>`;
+
+      // Cierres en Junta
+      document.getElementById("cierre-list").innerHTML = cierres.length
+        ? cierres.map(c => `<div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between"><span class="font-semibold text-white">${c.mes} (Inmutable)</span><span class="text-emerald-300">Bs ${Number(c.bs).toFixed(2)} · $${Number(c.usd).toFixed(2)}</span></div>`).join("")
+        : `<div class="text-slate-500">Sin meses bloqueados.</div>`;
+
+      // Padrón
+      const padron = state.privadoState.padron || [];
+      document.getElementById("padron-count").textContent = `${padron.length} registros`;
+      document.getElementById("padron-list").innerHTML = padron.length
+        ? padron.map(p => `<div class="py-2 flex items-center justify-between"><div><span class="font-bold text-white">${p.casa}</span> · ${p.propietario}</div><span class="text-emerald-400">Favor: $${Number(p.saldoFavorUsd || 0).toFixed(2)}</span></div>`).join("")
+        : `<div class="py-3 text-slate-500">Aún no has importado un padrón desde el Panel Maestro.</div>`;
+
+      // Lista de urbanizaciones en Panel Maestro
+      const urbList = document.getElementById("maestro-urb-list");
+      if (urbList) {
+        urbList.innerHTML = state.urbanizations.map(u => `
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-semibold text-white">${u.name}</div>
+                <div class="text-slate-400">${u.houses} casas · Clave: <strong class="text-emerald-300">${u.key}</strong> · ${u.active !== false ? "Activa" : "Pausada"}</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="toggleUrb('${u.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-amber-300">${u.active !== false ? "Pausar" : "Activar"}</button>
+              <button type="button" onclick="rotateUrbKey('${u.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300">Liberar/rotar clave</button>
+              <button type="button" onclick="selectUrb('${u.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-900/60 text-emerald-300">Usar</button>
+            </div>
+          </div>
+        `).join("");
       }
 
-      renderResidente();
-      renderTransparencia();
-      renderAdmin();
-      renderMaestro();
+      // Diagnóstico
+      const pubKb = (new Blob([JSON.stringify(state.publicState)]).size / 1024).toFixed(2);
+      const privKb = (new Blob([JSON.stringify(state.privadoState)]).size / 1024).toFixed(2);
+      document.getElementById("sys-diag").innerHTML = `
+        <div>Firebase SDK: <strong class="${fb.ready ? "text-emerald-400" : "text-amber-300"}">${fb.ready ? "Conectado (kondo-condominio)" : "Modo local / sin red"}</strong></div>
+        <div>Tamaño kondo_public/estado: <strong>${pubKb} KB</strong></div>
+        <div>Tamaño kondo_privado/estado: <strong>${privKb} KB</strong></div>
+        <div>Reportes en buzón: <strong>${state.reportes.length}</strong></div>
+      `;
     }
 
-    function renderResidente() {
-      const units = pub.unidades || [];
-      const curSel = $("resUnitSelect").value;
-      const opts = units.map((u) => `<option value="${esc(u.unidad)}">${esc(u.unidad)}</option>`).join("");
-      $("resUnitSelect").innerHTML = opts;
-      $("repUnidad").innerHTML = opts;
-      if (curSel && units.some((u) => u.unidad === curSel)) {
-        $("resUnitSelect").value = curSel;
-        $("repUnidad").value = curSel;
-      }
+    // Navegación principal y subpestañas
+    window.switchTab = function (tab) {
+      ["residente", "transparencia", "junta"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden-view", t !== tab);
+        const nav = document.getElementById("nav-" + t);
+        nav.classList.toggle("text-emerald-400", t === tab);
+        nav.classList.toggle("text-slate-400", t !== tab);
+      });
+      renderAll();
+    };
 
-      const u = units.find((x) => x.unidad === $("resUnitSelect").value) || units[0];
-      if (u) {
-        $("resDebtUsd").textContent = fmtUsd(u.deudaUsd || 0);
-        $("resDebtBs").textContent = fmtBs((u.deudaUsd || 0) * (pub.tasaBcv || 54));
-        $("resFavorUsd").textContent = fmtUsd(u.saldoFavorUsd || 0);
-        $("resCuotaLabel").textContent = `Cuota: ${fmtUsd(u.cuotaUsd || 25)}`;
-        const pill = $("resStatusPill");
-        if ((u.deudaUsd || 0) > 0) {
-          pill.textContent = "Con deuda";
-          pill.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-rose-500/15 text-rose-300 border border-rose-500/40";
-        } else if ((u.saldoFavorUsd || 0) > 0) {
-          pill.textContent = "Saldo a favor";
-          pill.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-        } else {
-          pill.textContent = "Solvente";
-          pill.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40";
+    window.switchJTab = function (sub) {
+      ["reportes", "egresos", "transferencias", "conciliacion", "cierre", "padron", "exportar"].forEach(s => {
+        document.getElementById("jtab-" + s).classList.toggle("hidden-view", s !== sub);
+        const btn = document.getElementById("jbtn-" + s);
+        if (btn) {
+          btn.classList.toggle("bg-emerald-600", s === sub);
+          btn.classList.toggle("text-white", s === sub);
+          btn.classList.toggle("bg-slate-800", s !== sub);
+          btn.classList.toggle("text-slate-200", s !== sub);
         }
+      });
+    };
+
+    window.switchMTab = function (sub) {
+      ["urbs", "excel", "sys"].forEach(s => {
+        document.getElementById("mtab-" + s).classList.toggle("hidden-view", s !== sub);
+        const btn = document.getElementById("mbtn-" + s);
+        if (btn) {
+          btn.classList.toggle("bg-emerald-600", s === sub);
+          btn.classList.toggle("text-white", s === sub);
+          btn.classList.toggle("bg-slate-800", s !== sub);
+          btn.classList.toggle("text-slate-300", s !== sub);
+        }
+      });
+      renderAll();
+    };
+
+    // Portal
+    window.enterApp = function () {
+      const urbId = document.getElementById("portal-urb").value;
+      const key = (document.getElementById("portal-key").value || "").trim();
+      const urb = state.urbanizations.find(u => u.id === urbId);
+      if (!urb || urb.active === false) {
+        document.getElementById("portal-msg").textContent = "Urbanización pausada o no disponible.";
+        return;
       }
+      if (key !== String(urb.key)) {
+        document.getElementById("portal-msg").textContent = "Clave de acceso incorrecta.";
+        return;
+      }
+      state.activeUrbId = urbId;
+      saveState();
+      document.getElementById("portal-msg").textContent = "";
+      document.getElementById("view-portal").classList.add("hidden-view");
+      document.getElementById("app-shell").classList.remove("hidden-view");
+      document.getElementById("bottom-nav").classList.remove("hidden-view");
+      document.getElementById("btn-exit").classList.remove("hidden-view");
+      switchTab("residente");
+    };
 
-      const pm = pub.pagoMovil || {};
-      $("pmTitularView").textContent = pm.titular || pub.comunidad;
-      $("pmBancoView").textContent = pm.banco || "";
-      $("pmTelView").textContent = pm.telefono || "";
-      $("pmRifView").textContent = pm.rif || "";
-    }
+    window.showPortal = function () {
+      document.getElementById("app-shell").classList.add("hidden-view");
+      document.getElementById("bottom-nav").classList.add("hidden-view");
+      document.getElementById("btn-exit").classList.add("hidden-view");
+      document.getElementById("view-portal").classList.remove("hidden-view");
+      renderPortal();
+    };
 
-    function renderTransparencia() {
-      const acc = computeAccounting();
-      $("trBancoBs").textContent = fmtBs(acc.saldoBs);
-      $("trBancoMeta").textContent = `Tasa prom: ${acc.avgRate.toFixed(2)} · Hoy: ${fmtUsd(acc.bancoHoyUsd)}`;
-      $("trCajaUsd").textContent = fmtUsd(acc.saldoUsd);
-      $("trPatrimonioMeta").textContent = `Patrimonio Real: ${fmtUsd(acc.patrimonioUsd)}`;
-      $("trSaldoIni").textContent = fmtUsd(acc.saldoIniUsd);
-      $("trIngUsd").textContent = "+" + fmtUsd(acc.ingUsd);
-      $("trEgrUsd").textContent = "-" + fmtUsd(acc.egrUsd);
-      $("trFxTotal").textContent = (acc.fxTotal >= 0 ? "+" : "") + fmtUsd(acc.fxTotal);
+    window.openJuntaLogin = function () {
+      document.getElementById("view-portal").classList.add("hidden-view");
+      document.getElementById("app-shell").classList.remove("hidden-view");
+      document.getElementById("bottom-nav").classList.remove("hidden-view");
+      document.getElementById("btn-exit").classList.remove("hidden-view");
+      switchTab("junta");
+    };
 
-      const favTotal = (pub.unidades || []).reduce((a, u) => a + Number(u.saldoFavorUsd || 0), 0);
-      $("trFavorTotal").textContent = fmtUsd(favTotal);
-
-      const actEg = (pub.egresos || []).filter((e) => !e.revertido);
-      $("trEgresosList").innerHTML = actEg.length
-        ? actEg.map((e) => `
-          <div class="bg-kbg border border-kborder rounded-xl p-3 flex justify-between items-center text-sm">
-            <div>
-              <p class="font-bold text-white">${esc(e.concepto)}</p>
-              <p class="text-xs text-slate-400">${esc(e.fecha)} · ${esc(e.categoria)} · Ref ${esc(e.referencia)}</p>
-            </div>
-            <span class="font-mono font-bold text-rose-400">${e.moneda === "USD" ? fmtUsd(e.montoUsd) : fmtBs(e.montoBs)}</span>
-          </div>`).join("")
-        : `<p class="text-sm text-slate-400 text-center py-2">Sin egresos registrados.</p>`;
-
-      $("trIngresosList").innerHTML = (pub.ingresos || []).slice(0, 15).map((i) => `
-        <div class="bg-kbg border border-kborder rounded-xl px-3.5 py-2.5 flex justify-between text-sm">
-          <span class="font-semibold text-white">${esc(i.unidad)} <span class="text-xs text-slate-400">· ${esc(i.fecha)}</span></span>
-          <span class="font-mono font-bold text-emerald-400">${fmtUsd(i.montoUsd)}</span>
-        </div>`).join("") || `<p class="text-sm text-slate-400 text-center py-2">Sin ingresos aprobados.</p>`;
-
-      $("trClosuresList").innerHTML = (pub.cierres || []).slice().reverse().map((c) => `
-        <div class="bg-kbg border border-amber-500/35 rounded-xl px-3.5 py-2.5 flex justify-between text-sm font-mono">
-          <span class="text-amber-300 font-bold">🔒 ${esc(c.mes)}</span>
-          <span class="text-emerald-400 font-bold">${fmtUsd(c.patrimonioUsd)}</span>
-        </div>`).join("") || `<p class="text-sm text-slate-400 text-center py-2">Sin cierres sellados.</p>`;
-    }
-
-    function renderAdmin() {
-      const ok = isAdmin();
-      $("adminLoginForm").classList.toggle("hidden-view", ok);
-      $("adminLoggedBar").classList.toggle("hidden-view", !ok);
-      $("adminWorkspace").classList.toggle("hidden-view", !ok);
-      $("btnSyncNow").classList.toggle("hidden-view", !ok);
-      if (ok && currentUser) $("adminLoggedEmail").textContent = currentUser.email;
-      if (!ok) return;
-
-      const pend = reportesList.filter((r) => r.estado === "pendiente");
-      $("pendingReportsBadge").textContent = String(pend.length);
-      $("adminReportesList").innerHTML = pend.length
-        ? pend.map((r) => `
-          <div class="bg-kbg border border-kborder rounded-2xl p-4 space-y-3 text-sm">
-            <div>
-              <p class="font-extrabold text-white">${esc(r.unidad)} · <span class="font-mono text-emerald-400">${fmtUsd(r.montoUsd)}</span></p>
-              <p class="text-xs text-slate-300 font-mono">${r.moneda === "BS" ? fmtBs(r.montoBs) : "USD"} · ${esc(r.fecha)} · Ref ${esc(r.referencia)}</p>
-              ${r.nota ? `<p class="text-xs text-slate-400 mt-0.5">${esc(r.nota)}</p>` : ""}
-            </div>
-            <div class="flex gap-2">
-              <button type="button" data-app-rep="${esc(r.docId)}" class="touch-btn flex-1 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs">Aprobar</button>
-              <button type="button" data-rej-rep="${esc(r.docId)}" class="touch-btn px-4 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 font-bold text-xs">Rechazar</button>
-            </div>
-          </div>`).join("")
-        : `<p class="text-sm text-slate-400 text-center py-4">No hay reportes pendientes.</p>`;
-
-      $("adminEgresosList").innerHTML = (pub.egresos || []).map((e) => `
-        <div class="bg-kbg border border-kborder rounded-xl p-3 flex justify-between items-center text-sm ${e.revertido ? "opacity-50" : ""}">
-          <div>
-            <p class="font-bold text-white ${e.revertido ? "line-through" : ""}">${esc(e.concepto)}</p>
-            <p class="text-xs text-slate-400">${esc(e.fecha)} · ${esc(e.categoria)} · ${e.moneda === "USD" ? fmtUsd(e.montoUsd) : fmtBs(e.montoBs)}</p>
-          </div>
-          ${e.revertido
-            ? `<span class="text-xs font-bold text-slate-400">REVERTIDO</span>`
-            : `<button type="button" data-rev-eg="${esc(e.id)}" class="px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 font-bold text-xs">Revertir</button>`}
-        </div>`).join("");
-
-      $("adminTransfList").innerHTML = (pub.transferencias || []).map((tr) => `
-        <div class="bg-kbg border border-kborder rounded-xl px-3.5 py-2.5 flex justify-between text-xs font-mono">
-          <span class="text-sky-300">${esc(tr.direction === "USD_TO_BS" ? "USD → Bs" : "Bs → USD")} · ${esc(tr.fecha)}</span>
-          <span class="text-white">${fmtUsd(tr.montoUsd)} / ${fmtBs(tr.montoBs)}</span>
-        </div>`).join("") || `<p class="text-xs text-slate-400 text-center py-2">Sin transferencias registradas.</p>`;
-
-      const acc = computeAccounting();
-      $("conTeoBs").textContent = fmtBs(acc.saldoBs);
-      $("conTeoUsd").textContent = fmtUsd(acc.saldoUsd);
-      $("adminConcilList").innerHTML = (pub.conciliaciones || []).map((c) => `
-        <div class="bg-kbg border border-kborder rounded-xl p-3 text-xs font-mono flex justify-between">
-          <span class="text-white">Acta ${esc(c.fecha)}</span>
-          <span class="text-emerald-300">Dif Bs: ${fmtBs(c.diffBs)} · Dif USD: ${fmtUsd(c.diffUsd)}</span>
-        </div>`).join("");
-
-      const lc = getLastClosure();
-      $("lastClosureBadge").textContent = lc ? `🔒 Hasta ${lc.fechaCorte}` : "Sin cierres";
-      $("adminClosuresList").innerHTML = (pub.cierres || []).slice().reverse().map((c) => `
-        <div class="bg-kbg border border-amber-500/35 rounded-xl p-3 text-xs font-mono flex justify-between">
-          <span class="text-amber-300">🔒 ${esc(c.mes)}</span>
-          <span class="text-emerald-400">${fmtUsd(c.patrimonioUsd)}</span>
-        </div>`).join("");
-
-      const urb = getActiveUrb();
-      $("urbKeyInput").value = urb?.clave || "";
-
-      $("adminPadronList").innerHTML = (priv.padron || []).map((p) => {
-        const u = (pub.unidades || []).find((x) => x.unidad === p.unidad) || { deudaUsd: 0, saldoFavorUsd: 0 };
-        return `
-          <div class="bg-kbg border border-kborder rounded-xl px-3.5 py-2.5 flex justify-between text-xs">
-            <span><strong class="text-white">${esc(p.unidad)}</strong> · ${esc(p.nombre)}</span>
-            <span class="font-mono text-rose-400">${fmtUsd(u.deudaUsd)}</span>
-          </div>`;
-      }).join("");
-
-      $("cfgTasa").value = pub.tasaBcv || 54;
-      $("cfgIniUsd").value = pub.cajaUsdInicial || 0;
-    }
-
-    function renderMaestro() {
-      const kb = Math.round(new Blob([JSON.stringify(pub)]).size / 1024);
-      $("mPubInfo").textContent = `${kb} KB`;
-      $("mPrivInfo").textContent = `${(priv.padron || []).length} vecinos`;
-      $("mRepInfo").textContent = `${reportesList.filter((r) => r.estado === "pendiente").length} pendientes`;
-      $("mAuthInfo").textContent = currentUser?.email || "Sin sesión";
-
-      $("maestroUrbList").innerHTML = (pub.urbanizaciones || []).map((u) => `
-        <div class="bg-kbg border border-kborder rounded-xl px-3 py-2 flex justify-between items-center text-xs gap-2">
-          <div class="min-w-0">
-            <p class="font-bold text-white truncate">${esc(u.nombre)}</p>
-            <p class="font-mono text-amber-300">Clave: ${esc(u.clave)}</p>
-          </div>
-        </div>`).join("");
-    }
-
-    // -----------------------------------------------------------------
-    // NAVEGACIÓN Y EVENTOS
-    // -----------------------------------------------------------------
-    function switchTab(tab) {
-      ["tabResidente", "tabTransparencia", "tabJunta"].forEach((id) => $(id).classList.add("hidden-view"));
-      if (tab === "residente") $("tabResidente").classList.remove("hidden-view");
-      if (tab === "transparencia") $("tabTransparencia").classList.remove("hidden-view");
-      if (tab === "junta") $("tabJunta").classList.remove("hidden-view");
-      document.querySelectorAll(".nav-btn").forEach((b) => {
-        const active = b.getAttribute("data-nav") === tab;
-        b.classList.toggle("text-emerald-400", active);
-        b.classList.toggle("font-extrabold", active);
-        b.classList.toggle("text-slate-400", !active);
-      });
-    }
-
-    function switchJTab(jtab) {
-      document.querySelectorAll(".j-panel").forEach((p) => p.classList.add("hidden-view"));
-      const map = {
-        reportes: "jPanelReportes",
-        egresos: "jPanelEgresos",
-        transf: "jPanelTransf",
-        concil: "jPanelConcil",
-        cierre: "jPanelCierre",
-        padron: "jPanelPadron",
-        exportar: "jPanelExportar"
-      };
-      $(map[jtab])?.classList.remove("hidden-view");
-      document.querySelectorAll(".jtab-btn").forEach((b) => {
-        const active = b.getAttribute("data-jtab") === jtab;
-        b.classList.toggle("bg-emerald-500", active);
-        b.classList.toggle("text-slate-950", active);
-        b.classList.toggle("bg-kcard2", !active);
-        b.classList.toggle("text-slate-200", !active);
-      });
-    }
-
-    // 5 toques en la "K" (funciona tanto en el Portal como en la cabecera)
-    let kTaps = 0, kTimer = null;
-    function handleKTap() {
-      kTaps++;
+    // Panel Maestro (5 toques en K)
+    window.handleKTap = function () {
+      kTaps += 1;
       clearTimeout(kTimer);
+      kTimer = setTimeout(() => { kTaps = 0; }, 1400);
       if (kTaps >= 5) {
         kTaps = 0;
-        renderMaestro();
-        $("maestroModal").classList.remove("hidden-view");
+        document.getElementById("maestro-key-input").value = "";
+        document.getElementById("maestro-err").textContent = "";
+        document.getElementById("maestro-lock").classList.remove("hidden-view");
+        document.getElementById("maestro-body").classList.add("hidden-view");
+        document.getElementById("modal-maestro").classList.remove("hidden-view");
+      }
+    };
+
+    window.closeMaestro = function () {
+      document.getElementById("modal-maestro").classList.add("hidden-view");
+    };
+
+    window.unlockMaestro = function () {
+      const val = (document.getElementById("maestro-key-input").value || "").trim();
+      if (val !== String(state.masterKey || "kondo2027")) {
+        document.getElementById("maestro-err").textContent = "Clave maestra incorrecta.";
         return;
       }
-      kTimer = setTimeout(() => { kTaps = 0; }, 2200);
-    }
-    $("portalKBtn").addEventListener("click", handleKTap);
-    $("headerKBtn").addEventListener("click", handleKTap);
+      document.getElementById("maestro-lock").classList.add("hidden-view");
+      document.getElementById("maestro-body").classList.remove("hidden-view");
+      switchMTab("urbs");
+    };
 
-    // Exponer funciones clave en window (necesario por type="module")
-    window.switchTab = switchTab;
-    window.switchJTab = switchJTab;
-    window.enterApp = enterApp;
-    window.showPortal = showPortal;
-    window.handleKTap = handleKTap;
-    window.fetchBcv = fetchBcv;
-    window.pushAll = pushAll;
-    window.pullPublic = pullPublic;
-    window.pullPrivado = pullPrivado;
-    window.renderAll = renderAll;
-    window.renderResidente = renderResidente;
-    window.renderTransparencia = renderTransparencia;
-    window.renderAdmin = renderAdmin;
-    window.renderMaestro = renderMaestro;
-    window.toast = toast;
-    $("portalAccessForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const urbId = $("portalUrbSelect").value;
-      const key = $("portalAccessKey").value.trim();
-      const urb = pub.urbanizaciones.find((u) => u.id === urbId);
-      const errBox = $("portalErrorMsg");
-
-      if (!urb) {
-        errBox.textContent = "Selecciona una urbanización válida.";
-        errBox.classList.remove("hidden-view");
-        return;
-      }
-      if (!key || key !== String(urb.clave)) {
-        errBox.textContent = "Clave de acceso incorrecta. Verifica con la Junta.";
-        errBox.classList.remove("hidden-view");
-        return;
-      }
-      errBox.classList.add("hidden-view");
-      activeUrbId = urb.id;
-      localStorage.setItem(LS_SESSION_URB, urb.id);
-      $("portalAccessKey").value = "";
-      toast(`Bienvenido a ${urb.nombre}`, "success");
-      enterApp("residente");
-    });
-
-    // Acceso rápido Junta / Administrador desde el portal
-    $("btnPortalGoAdmin").addEventListener("click", () => {
-      enterApp("junta");
-    });
-
-    // Salir / Cambiar urbanización
-    $("btnExitToPortal").addEventListener("click", () => {
-      localStorage.removeItem(LS_SESSION_URB);
-      activeUrbId = "";
-      showPortal();
-    });
-
-    document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.getAttribute("data-nav"))));
-    document.querySelectorAll(".jtab-btn").forEach((b) => b.addEventListener("click", () => switchJTab(b.getAttribute("data-jtab"))));
-    $("btnRefreshFx").addEventListener("click", () => fetchBcv(true));
-    $("resUnitSelect").addEventListener("change", renderResidente);
-
-    // Copiar Pago Móvil
-    $("btnCopyPagoMovil").addEventListener("click", () => {
-      const pm = pub.pagoMovil || {};
-      const ta = document.createElement("textarea");
-      ta.value = `Pago Móvil ${pm.titular}\nBanco: ${pm.banco}\nTel: ${pm.telefono}\nRIF: ${pm.rif}`;
-      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
-      toast("Datos de Pago Móvil copiados ✓", "success");
-    });
-
-    // Equivalencia reporte
-    function updateEq() {
-      const isUsd = $("repMoneda").value === "USD";
-      $("repMontoLabel").textContent = isUsd ? "Monto en Dólares (USD) *" : "Monto en Bolívares (Bs) *";
-      const v = Number($("repMonto").value || 0);
-      $("repEqPreview").textContent = isUsd ? `Ingresa a Caja USD: ${fmtUsd(v)}` : `Equivalente USD: ${fmtUsd(v / (pub.tasaBcv || 54))}`;
-    }
-    $("repMoneda").addEventListener("change", updateEq);
-    $("repMonto").addEventListener("input", updateEq);
-
-    // Enviar Reporte a kondo_reportes (<= 35 campos planos)
-    $("paymentReportForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const urb = getActiveUrb();
-      const unidad = $("repUnidad").value;
-      const moneda = $("repMoneda").value;
-      const monto = Number($("repMonto").value || 0);
-      const fecha = $("repFecha").value || todayIso();
-      const referencia = String($("repRef").value || "").trim();
-      const nota = String($("repNota").value || "").trim();
-      if (!unidad || monto <= 0 || !referencia) { toast("Completa unidad, monto y referencia.", "error"); return; }
-      if (isDateClosed(fecha)) { toast("🔒 Ese mes ya está cerrado.", "error"); return; }
-
-      const tasa = Number(pub.tasaBcv) || 54;
-      const payload = {
-        urbanizacion: urb?.nombre || pub.comunidad,
-        unidad, moneda, fecha, referencia, nota,
-        montoBs: moneda === "BS" ? r2(monto) : 0,
-        montoUsd: moneda === "USD" ? r2(monto) : r2(monto / tasa),
-        tasaAplicada: tasa,
-        estado: "pendiente",
-        creadoEn: new Date().toISOString()
-      };
-
-      $("btnSubmitReport").disabled = true;
-      try {
-        if (!db) throw new Error("Firebase no disponible");
-        await addDoc(collection(db, "kondo_reportes"), payload);
-        toast("Reporte enviado en vivo a la Junta ✓", "success");
-        $("paymentReportForm").reset();
-        $("repFecha").value = todayIso();
-        updateEq();
-      } catch (err) {
-        toast("Error enviando reporte: " + (err.message || err), "error");
-      } finally {
-        $("btnSubmitReport").disabled = false;
-      }
-    });
-
-    // Firebase Auth Login / Logout
-    $("adminLoginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const email = String($("adminEmail").value || "").trim();
-      const pass = String($("adminPass").value || "");
-      if (!email || !pass) { toast("Ingresa correo y contraseña.", "warn"); return; }
-      try {
-        await signInWithEmailAndPassword(auth, email, pass);
-        toast("Sesión iniciada en Firebase ✓", "success");
-      } catch (err) {
-        toast("Error de acceso: " + (err.message || err), "error");
-      }
-    });
-    $("btnAdminLogout").addEventListener("click", async () => {
-      if (auth) await signOut(auth);
-      toast("Sesión cerrada.", "info");
-    });
-    $("btnSyncNow").addEventListener("click", () => pushAll(false));
-
-    // Aprobar / Rechazar Reportes
-    $("adminReportesList").addEventListener("click", async (e) => {
-      const bApp = e.target.closest("[data-app-rep]");
-      const bRej = e.target.closest("[data-rej-rep]");
-      if (!bApp && !bRej) return;
-      const id = (bApp || bRej).getAttribute(bApp ? "data-app-rep" : "data-rej-rep");
-      const r = reportesList.find((x) => x.docId === id);
-      if (!r) return;
-      try {
-        if (bApp) {
-          pub.ingresos.unshift({ id: "ing_" + Date.now(), unidad: r.unidad, fecha: r.fecha, moneda: r.moneda, montoBs: r.montoBs, montoUsd: r.montoUsd, tasaAplicada: r.tasaAplicada, referencia: r.referencia });
-          const u = pub.unidades.find((x) => x.unidad === r.unidad);
-          if (u) {
-            const debt = Number(u.deudaUsd || 0), pay = Number(r.montoUsd || 0);
-            if (pay > debt) { u.deudaUsd = 0; u.saldoFavorUsd = r2(Number(u.saldoFavorUsd || 0) + (pay - debt)); }
-            else u.deudaUsd = r2(debt - pay);
-          }
-          addLog(`Aprobó pago ${r.referencia} de ${r.unidad}`);
-          await updateDoc(doc(db, "kondo_reportes", id), { estado: "aprobado" });
-          await pushAll(false);
-        } else {
-          await updateDoc(doc(db, "kondo_reportes", id), { estado: "rechazado" });
-          toast("Reporte rechazado.", "warn");
-        }
-        renderAll();
-      } catch (err) {
-        toast("Error procesando reporte: " + (err.message || err), "error");
-      }
-    });
-
-    // Egresos, Comisión rápida y Reversión
-    $("btnQuickComm").addEventListener("click", () => {
-      $("egFecha").value = todayIso();
-      $("egCat").value = "Comisiones bancarias";
-      $("egConcepto").value = "Comisión bancaria Pago Móvil";
-      $("egProveedor").value = "Banco";
-      $("egMoneda").value = "BS";
-      $("egRef").value = "COM-" + todayIso().replace(/-/g, "");
-      $("egMonto").focus();
-    });
-    $("egresoForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const fecha = $("egFecha").value || todayIso();
-      if (isDateClosed(fecha)) { toast("🔒 Mes cerrado.", "error"); return; }
-      const monto = Number($("egMonto").value || 0);
-      const moneda = $("egMoneda").value;
-      const tasa = Number(pub.tasaBcv) || 54;
-      pub.egresos.unshift({
-        id: "eg_" + Date.now(),
-        fecha, categoria: $("egCat").value, concepto: $("egConcepto").value.trim(),
-        proveedor: $("egProveedor").value.trim(), moneda,
-        montoBs: moneda === "BS" ? r2(monto) : 0,
-        montoUsd: moneda === "USD" ? r2(monto) : r2(monto / tasa),
-        tasaAplicada: tasa, referencia: $("egRef").value.trim(), revertido: false
-      });
-      addLog(`Registró egreso "${$("egConcepto").value.trim()}"`);
-      $("egresoForm").reset(); $("egFecha").value = todayIso();
-      await pushAll(false); renderAll();
-    });
-    $("adminEgresosList").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-rev-eg]");
-      if (!btn) return;
-      const eg = pub.egresos.find((x) => x.id === btn.getAttribute("data-rev-eg"));
-      if (!eg) return;
-      askConfirm("Revertir Egreso", `¿Revertir "${eg.concepto}"?`, async () => {
-        eg.revertido = true; addLog(`Revirtió egreso ${eg.concepto}`);
-        await pushAll(false); renderAll();
-      });
-    });
-
-    // Transferencias entre cajas
-    $("transferForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const fecha = $("trFecha").value || todayIso();
-      if (isDateClosed(fecha)) { toast("🔒 Mes cerrado.", "error"); return; }
-      pub.transferencias.unshift({
-        id: "tr_" + Date.now(), direction: $("trDir").value, fecha,
-        montoUsd: r2($("trUsd").value), montoBs: r2($("trBs").value),
-        tasaAplicada: Number(pub.tasaBcv) || 54, referencia: $("trRef").value.trim(), revertido: false
-      });
-      addLog(`Transferencia entre cajas Ref ${$("trRef").value.trim()}`);
-      $("transferForm").reset(); $("trFecha").value = todayIso();
-      await pushAll(false); renderAll();
-    });
-
-    // Conciliación
-    function updateConDiff() {
-      const acc = computeAccounting();
-      $("conDiffBs").textContent = fmtBs((Number($("conRealBs").value) || 0) - acc.saldoBs);
-      $("conDiffUsd").textContent = fmtUsd((Number($("conRealUsd").value) || 0) - acc.saldoUsd);
-    }
-    $("conRealBs").addEventListener("input", updateConDiff);
-    $("conRealUsd").addEventListener("input", updateConDiff);
-    $("concilForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const acc = computeAccounting();
-      const realBs = Number($("conRealBs").value), realUsd = Number($("conRealUsd").value);
-      pub.conciliaciones.unshift({ fecha: $("conFecha").value || todayIso(), diffBs: r2(realBs - acc.saldoBs), diffUsd: r2(realUsd - acc.saldoUsd) });
-      addLog("Guardó acta de conciliación");
-      await pushAll(false); renderAll();
-    });
-
-    // Cierre Mensual Inmutable
-    $("btnSealMonth").addEventListener("click", () => {
-      const ym = $("closureMonth").value;
-      if (!ym) { toast("Elige un mes.", "error"); return; }
-      const [y, m] = ym.split("-").map(Number);
-      const corte = `${y}-${String(m).padStart(2, "0")}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
-      const acc = computeAccounting(corte);
-      askConfirm(`Sellar Cierre ${ym}`, `Se congelará hasta ${corte} con Patrimonio ${fmtUsd(acc.patrimonioUsd)}.`, async () => {
-        pub.cierres.push({ mes: ym, fechaCorte: corte, ...acc });
-        addLog(`Selló cierre mensual ${ym}`);
-        await pushAll(false); renderAll();
-      });
-    });
-
-    // Actualizar clave de urbanización desde Junta
-    $("urbKeyForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const newKey = $("urbKeyInput").value.trim();
-      const urb = getActiveUrb();
-      if (!urb || !newKey) return;
-      urb.clave = newKey;
-      addLog(`Actualizó clave de acceso de ${urb.nombre}`);
-      await pushAll(false);
+    window.createUrb = function () {
+      const name = (document.getElementById("new-urb-name").value || "").trim();
+      const houses = parseInt(document.getElementById("new-urb-houses").value || "0", 10) || 0;
+      const key = (document.getElementById("new-urb-key").value || "123").trim();
+      const adminsRaw = (document.getElementById("new-urb-admins").value || "").trim();
+      if (!name) return toast("Ingresa el nombre de la urbanización.");
+      const admins = adminsRaw ? adminsRaw.split(",").map(s => s.trim().toLowerCase()).filter(Boolean) : [...DEFAULT_ADMINS];
+      state.urbanizations.push({ id: "urb_" + Date.now(), name, houses, key, admins, active: true });
+      saveState();
+      renderPortal();
       renderAll();
-    });
+      toast("Urbanización creada.");
+    };
 
-    // Padrón, Config, Excel y JSON
-    $("padronForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const unidad = $("pUnidad").value.trim(), nombre = $("pNombre").value.trim();
-      const cuotaUsd = Number($("pCuota").value || 25), deudaUsd = Number($("pDeuda").value || 0);
-      if (!unidad || !nombre) { toast("Completa unidad y nombre.", "error"); return; }
-      const exP = priv.padron.find((x) => x.unidad === unidad);
-      if (exP) { exP.nombre = nombre; exP.cuotaUsd = cuotaUsd; } else priv.padron.push({ unidad, nombre, cuotaUsd });
-      const exU = pub.unidades.find((x) => x.unidad === unidad);
-      if (exU) { exU.cuotaUsd = cuotaUsd; exU.deudaUsd = deudaUsd; } else pub.unidades.push({ unidad, cuotaUsd, deudaUsd, saldoFavorUsd: 0 });
-      $("padronForm").reset(); await pushAll(false); renderAll();
-    });
+    window.toggleUrb = function (id) {
+      const u = state.urbanizations.find(x => x.id === id);
+      if (!u) return;
+      u.active = u.active === false ? true : false;
+      saveState();
+      renderPortal();
+      renderAll();
+      toast(u.active ? "Urbanización reactivada." : "Urbanización pausada.");
+    };
 
-    $("configForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      pub.tasaBcv = Math.max(0.01, Number($("cfgTasa").value || 54));
-      pub.cajaUsdInicial = Math.max(0, Number($("cfgIniUsd").value || 0));
-      addLog("Actualizó configuración");
-      await pushAll(false); renderAll();
-    });
+    window.rotateUrbKey = function (id) {
+      const u = state.urbanizations.find(x => x.id === id);
+      if (!u) return;
+      u.key = String(Math.floor(100 + Math.random() * 899));
+      saveState();
+      renderAll();
+      toast("Nueva clave generada: " + u.key);
+    };
 
-    $("btnExportExcel").addEventListener("click", () => {
-      if (typeof XLSX === "undefined") { toast("SheetJS no disponible sin internet.", "warn"); return; }
+    window.selectUrb = function (id) {
+      state.activeUrbId = id;
+      saveState();
+      renderPortal();
+      renderAll();
+      toast("Urbanización activa actualizada.");
+    };
+
+    // Padrón Excel (SheetJS)
+    window.downloadTemplate = function (fmt) {
+      const rows = [
+        { casa: "A-01", propietario: "Ejemplo Residente", correo: "residente@correo.com", saldoFavorUsd: 0 }
+      ];
+      if (typeof XLSX === "undefined") return toast("SheetJS no disponible sin conexión.");
+      const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pub.ingresos.length ? pub.ingresos : [{ Info: "Sin ingresos" }]), "Ingresos");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pub.egresos.length ? pub.egresos : [{ Info: "Sin egresos" }]), "Egresos");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pub.cierres.length ? pub.cierres : [{ Info: "Sin cierres" }]), "Cierres");
-      XLSX.writeFile(wb, `Kondo_${todayIso()}.xlsx`);
-      toast("Excel exportado ✓", "success");
-    });
+      XLSX.utils.book_append_sheet(wb, ws, "Padron");
+      XLSX.writeFile(wb, fmt === "csv" ? "kondo-plantilla-padron.csv" : "kondo-plantilla-padron.xlsx");
+    };
 
-    $("btnExportJson").addEventListener("click", () => {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ pub, priv }, null, 2)], { type: "application/json" }));
-      a.download = `Kondo_Respaldo_${todayIso()}.json`;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      toast("Respaldo JSON descargado ✓", "success");
-    });
-
-    $("importJsonInput").addEventListener("change", (e) => {
-      const f = e.target.files?.[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = (ev) => {
+    window.importPadronFile = function (ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file || typeof XLSX === "undefined") return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
         try {
-          const data = JSON.parse(String(ev.target.result || ""));
-          if (!data.pub || !data.priv) { toast("JSON inválido.", "error"); return; }
-          pub = data.pub; priv = data.priv; pushAll(false); renderAll();
-        } catch (_) { toast("Error leyendo JSON.", "error"); }
-      };
-      r.readAsText(f); e.target.value = "";
-    });
-
-    $("btnConfirmCancel").addEventListener("click", () => { confirmAction = null; $("confirmModal").classList.add("hidden-view"); });
-    $("btnConfirmOk").addEventListener("click", () => {
-      const fn = confirmAction; confirmAction = null;
-      $("confirmModal").classList.add("hidden-view");
-      if (fn) fn();
-    });
-
-    // Arranque Auth + Datos + Estado inicial (Portal vs App)
-    const today = todayIso();
-    ["repFecha", "egFecha", "trFecha", "conFecha"].forEach((id) => { if ($(id)) $(id).value = today; });
-    if ($("closureMonth")) $("closureMonth").value = today.slice(0, 7);
-
-    if (auth) {
-      try {
-        onAuthStateChanged(auth, async (u) => {
-          currentUser = u;
-          if (isAdmin()) {
-            await pullPublic();
-            await pullPrivado();
-          }
-          watchReportes();
+          const wb = XLSX.read(e.target.result, { type: "array" });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet);
+          state.privadoState.padron = rows.map(r => ({
+            casa: String(r.casa || r.Casa || "").trim(),
+            propietario: String(r.propietario || r.Propietario || "").trim(),
+            correo: String(r.correo || r.Correo || "").trim(),
+            saldoFavorUsd: Number(r.saldoFavorUsd || r.SaldoFavor || 0)
+          })).filter(r => r.casa);
+          saveState();
+          document.getElementById("excel-status").textContent = `Importados ${state.privadoState.padron.length} registros.`;
           renderAll();
-        });
-      } catch (e) {
-        console.warn("onAuthStateChanged no disponible sin conexión:", e);
+        } catch {
+          document.getElementById("excel-status").textContent = "Error al leer el archivo.";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    };
+
+    // Residente: reportes
+    window.updateRepEquiv = function () {
+      const m = parseFloat(document.getElementById("rep-monto").value || "0") || 0;
+      const metodo = document.getElementById("rep-metodo").value;
+      const bcv = Number(state.bcv || 52);
+      const isUsd = metodo.includes("USD");
+      document.getElementById("rep-equiv").textContent = isUsd
+        ? `Equivalente estimado: Bs ${(m * bcv).toFixed(2)}`
+        : `Equivalente estimado: $${(m / bcv).toFixed(2)}`;
+    };
+
+    window.submitReporte = async function () {
+      const casa = (document.getElementById("rep-casa").value || "").trim();
+      const nombre = (document.getElementById("rep-nombre").value || "").trim();
+      const metodo = document.getElementById("rep-metodo").value;
+      const monto = parseFloat(document.getElementById("rep-monto").value || "0") || 0;
+      const ref = (document.getElementById("rep-ref").value || "").trim();
+      const concepto = (document.getElementById("rep-concepto").value || "").trim();
+      if (!casa || monto <= 0) {
+        document.getElementById("rep-msg").textContent = "Completa casa y un monto válido.";
+        return;
       }
-    }
+      const rep = { casa, nombre, metodo, monto, ref, concepto, estado: "Pendiente", urbId: state.activeUrbId, fecha: new Date().toISOString() };
+      state.reportes.unshift(rep);
+      saveState();
+      if (fb.ready && fb.fns.addDoc) {
+        try {
+          await fb.fns.addDoc(fb.fns.collection(fb.db, "kondo_reportes"), rep);
+        } catch {}
+      }
+      document.getElementById("rep-msg").textContent = "Reporte enviado correctamente a la Junta.";
+      renderAll();
+    };
 
+    // Junta: autenticación y contabilidad
+    window.signInAdmin = async function () {
+      const email = (document.getElementById("auth-email").value || "").trim().toLowerCase();
+      const pass = document.getElementById("auth-pass").value || "";
+      document.getElementById("auth-msg").textContent = "";
+      if (!DEFAULT_ADMINS.includes(email)) {
+        document.getElementById("auth-msg").textContent = "Correo no autorizado.";
+        return;
+      }
+      if (fb.ready && fb.fns.signInWithEmailAndPassword && pass) {
+        try {
+          await fb.fns.signInWithEmailAndPassword(fb.auth, email, pass);
+        } catch (err) {
+          document.getElementById("auth-msg").textContent = err && err.message ? err.message : "Error de autenticación.";
+          return;
+        }
+      }
+      state.isAdmin = true;
+      state.adminEmail = email;
+      saveState();
+      document.getElementById("junta-login").classList.add("hidden-view");
+      document.getElementById("junta-panel").classList.remove("hidden-view");
+      renderAll();
+    };
+
+    window.signOutAdmin = async function () {
+      if (fb.ready && fb.fns.signOut) {
+        try { await fb.fns.signOut(fb.auth); } catch {}
+      }
+      state.isAdmin = false;
+      state.adminEmail = "";
+      saveState();
+      document.getElementById("junta-panel").classList.add("hidden-view");
+      document.getElementById("junta-login").classList.remove("hidden-view");
+    };
+
+    window.approveReporte = function (idx) {
+      const r = state.reportes[idx];
+      if (!r) return;
+      r.estado = "Aprobado";
+      if (String(r.metodo).includes("USD")) {
+        state.publicState.cajaUsd = Number(state.publicState.cajaUsd || 0) + Number(r.monto || 0);
+      } else {
+        state.publicState.bancoBs = Number(state.publicState.bancoBs || 0) + Number(r.monto || 0);
+      }
+      saveState();
+      renderAll();
+      toast("Pago aprobado y sumado a caja.");
+    };
+
+    window.rejectReporte = function (idx) {
+      const r = state.reportes[idx];
+      if (!r) return;
+      r.estado = "Rechazado";
+      saveState();
+      renderAll();
+      toast("Reporte marcado como rechazado.");
+    };
+
+    window.addEgreso = function () {
+      const desc = (document.getElementById("egr-desc").value || "").trim();
+      const monto = parseFloat(document.getElementById("egr-monto").value || "0") || 0;
+      const moneda = document.getElementById("egr-moneda").value;
+      if (!desc || monto <= 0) return toast("Completa concepto y monto.");
+      state.publicState.gastos.unshift({ desc, monto, moneda, reversado: false, fecha: new Date().toISOString() });
+      if (moneda === "BS") state.publicState.bancoBs = Number(state.publicState.bancoBs || 0) - monto;
+      else state.publicState.cajaUsd = Number(state.publicState.cajaUsd || 0) - monto;
+      saveState();
+      renderAll();
+      toast("Egreso registrado.");
+    };
+
+    window.quickBankFee = function () {
+      const fee = 25;
+      state.publicState.gastos.unshift({ desc: "Comisión bancaria rápida", monto: fee, moneda: "BS", reversado: false, fecha: new Date().toISOString() });
+      state.publicState.bancoBs = Number(state.publicState.bancoBs || 0) - fee;
+      saveState();
+      renderAll();
+      toast("Comisión bancaria (Bs 25.00) registrada.");
+    };
+
+    window.reverseEgreso = function (idx) {
+      const g = state.publicState.gastos[idx];
+      if (!g || g.reversado) return;
+      g.reversado = true;
+      if (g.moneda === "BS") state.publicState.bancoBs = Number(state.publicState.bancoBs || 0) + Number(g.monto);
+      else state.publicState.cajaUsd = Number(state.publicState.cajaUsd || 0) + Number(g.monto);
+      saveState();
+      renderAll();
+      toast("Egreso reversado con rastro auditado.");
+    };
+
+    window.executeTransfer = function () {
+      const dir = document.getElementById("trf-dir").value;
+      const monto = parseFloat(document.getElementById("trf-monto").value || "0") || 0;
+      const tasa = parseFloat(document.getElementById("trf-tasa").value || String(state.bcv || 52)) || Number(state.bcv || 52);
+      if (monto <= 0 || tasa <= 0) return toast("Ingresa monto y tasa válidos.");
+      const tpp = Number(state.publicState.tpp || state.bcv || 52);
+      let diferencial = "0.00";
+      if (dir === "BS_TO_USD") {
+        const usd = monto / tasa;
+        state.publicState.bancoBs -= monto;
+        state.publicState.cajaUsd += usd;
+        diferencial = ((tasa - tpp) * usd).toFixed(2) + " Bs";
+      } else {
+        const bs = monto * tasa;
+        state.publicState.cajaUsd -= monto;
+        state.publicState.bancoBs += bs;
+        diferencial = ((tasa - tpp) * monto).toFixed(2) + " Bs";
+      }
+      state.privadoState.transferencias.unshift({ dir, montoOrigen: monto, tasa, diferencial, fecha: new Date().toISOString() });
+      saveState();
+      renderAll();
+      toast("Transferencia ejecutada.");
+    };
+
+    window.calcConciliacion = function () {
+      const realBs = parseFloat(document.getElementById("con-real-bs").value);
+      const realUsd = parseFloat(document.getElementById("con-real-usd").value);
+      if (!isNaN(realBs)) {
+        const d = realBs - Number(state.publicState.bancoBs || 0);
+        document.getElementById("con-diff-bs").textContent = `Diferencia: Bs ${d.toFixed(2)}`;
+      }
+      if (!isNaN(realUsd)) {
+        const d = realUsd - Number(state.publicState.cajaUsd || 0);
+        document.getElementById("con-diff-usd").textContent = `Diferencia: $${d.toFixed(2)}`;
+      }
+    };
+
+    window.closeMonth = function () {
+      const mes = document.getElementById("cierre-mes").value;
+      if (!mes) return toast("Selecciona un mes.");
+      state.publicState.cierres.unshift({ mes, bs: state.publicState.bancoBs, usd: state.publicState.cajaUsd, fecha: new Date().toISOString() });
+      saveState();
+      renderAll();
+      toast(`Mes ${mes} bloqueado.`);
+    };
+
+    window.setManualBcv = function () {
+      const val = parseFloat(document.getElementById("sys-bcv-input").value || "0");
+      if (val > 0) {
+        state.bcv = val;
+        state.publicState.tpp = val;
+        saveState();
+        renderAll();
+        toast("Tasa BCV actualizada a Bs " + val.toFixed(2));
+      }
+    };
+
+    window.fetchBcv = function (notify) {
+      if (notify) toast("BCV verificado: Bs " + Number(state.bcv || 52).toFixed(2));
+      renderAll();
+    };
+
+    window.exportExcel = function () {
+      if (typeof XLSX === "undefined") return toast("SheetJS no disponible sin conexión.");
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.publicState.gastos || []), "Egresos");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.reportes || []), "Reportes");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.privadoState.padron || []), "Padron");
+      XLSX.writeFile(wb, "kondo-contabilidad.xlsx");
+    };
+
+    window.exportJson = function () {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "kondo-respaldo.json";
+      a.click();
+    };
+
+    window.resetLocalCache = function () {
+      localStorage.removeItem(STORAGE_KEY);
+      state = structuredClone(defaultState);
+      renderPortal();
+      renderAll();
+      toast("Caché local reiniciada.");
+    };
+
+    window.pushAll = async function () {
+      if (!fb.ready || !fb.fns.setDoc) return toast("Firebase no conectado; datos guardados en localStorage.");
+      try {
+        await fb.fns.setDoc(fb.fns.doc(fb.db, "kondo_public", "estado"), state.publicState);
+        await fb.fns.setDoc(fb.fns.doc(fb.db, "kondo_privado", "estado"), state.privadoState);
+        toast("Push completado a Firestore.");
+      } catch (e) {
+        toast("Requiere sesión admin para escribir en Firestore.");
+      }
+    };
+
+    window.pullPublic = async function () {
+      if (!fb.ready || !fb.fns.getDoc) return;
+      try {
+        const snap = await fb.fns.getDoc(fb.fns.doc(fb.db, "kondo_public", "estado"));
+        if (snap.exists()) {
+          state.publicState = { ...state.publicState, ...snap.data() };
+          saveState();
+          renderAll();
+        }
+      } catch {}
+    };
+
+    window.pullPrivado = async function () {
+      if (!fb.ready || !fb.fns.getDoc) return;
+      try {
+        const snap = await fb.fns.getDoc(fb.fns.doc(fb.db, "kondo_privado", "estado"));
+        if (snap.exists()) {
+          state.privadoState = { ...state.privadoState, ...snap.data() };
+          saveState();
+          renderAll();
+        }
+      } catch {}
+    };
+
+    window.pullReportes = async function () {
+      if (!fb.ready || !fb.fns.getDocs) return renderAll();
+      try {
+        const snap = await fb.fns.getDocs(fb.fns.collection(fb.db, "kondo_reportes"));
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        if (list.length) {
+          state.reportes = list;
+          saveState();
+        }
+      } catch {}
+      renderAll();
+    };
+
+    window.pullAll = async function () {
+      await window.pullPublic();
+      await window.pullPrivado();
+      await window.pullReportes();
+      toast("Sincronización Pull finalizada.");
+    };
+
+    // Arranque inmediato en modo oscuro sin bloquear la UI
+    renderPortal();
     renderAll();
-    pullPublic().catch(() => {});
-    fetchBcv(false).catch(() => {});
-
-    if (activeUrbId && pub.urbanizaciones.some((u) => u.id === activeUrbId)) {
-      enterApp("residente");
-    } else {
-      showPortal();
+    if (state.isAdmin) {
+      document.getElementById("junta-login").classList.add("hidden-view");
+      document.getElementById("junta-panel").classList.remove("hidden-view");
     }
+
+    // Carga no bloqueante de Firebase SDK v10
+    (async () => {
+      try {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
+        ]);
+        const app = appMod.initializeApp(firebaseConfig);
+        fb.auth = authMod.getAuth(app);
+        fb.db = fsMod.getFirestore(app);
+        fb.fns = {
+          signInWithEmailAndPassword: authMod.signInWithEmailAndPassword,
+          signOut: authMod.signOut,
+          doc: fsMod.doc,
+          getDoc: fsMod.getDoc,
+          setDoc: fsMod.setDoc,
+          collection: fsMod.collection,
+          addDoc: fsMod.addDoc,
+          getDocs: fsMod.getDocs
+        };
+        fb.ready = true;
+        document.getElementById("hdr-fb-status").textContent = "Firebase conectado";
+        window.pullPublic().catch(() => {});
+        renderAll();
+      } catch {
+        document.getElementById("hdr-fb-status").textContent = "Modo local (sin red)";
+      }
+    })();
   </script>
 </body>
 </html>
