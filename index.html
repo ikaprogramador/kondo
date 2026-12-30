@@ -1,2157 +1,1025 @@
 <!DOCTYPE html>
-<!--
-  =============================================================================
-  KONDO — Cuentas claras para tu comunidad
-  Aplicación SaaS móvil para gestión bimoneda de condominios en Venezuela.
-  © 2026 Kondo · Propiedad intelectual de Lisandro Peralta · Todos los derechos reservados.
-  Prohibida su reproducción, distribución o uso comercial no autorizado.
-  Arquitectura modular en 12 bloques independientes (BLOQUE 01 a BLOQUE 12).
-  =============================================================================
--->
-<html lang="es">
+<html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kondo — Cuentas claras para tu comunidad</title>
-
-  <!-- Firebase SDK Compat (v10.12.2) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-
-  <!-- =========================================================================
-       BLOQUE 01: ESTILOS CSS (MODO OSCURO FINTECH DE ALTO CONTRASTE MÓVIL)
-       ========================================================================= -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kondo — Gestión y Transparencia Condominial</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            kbg: '#0b0f17',
+            kcard: '#131a26',
+            kborder: '#243044'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
   <style>
-    :root {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-2: #1e293b;
-      --border: #283548;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --emerald: #10b981;
-      --emerald-bg: rgba(16, 185, 129, 0.14);
-      --sky: #38bdf8;
-      --sky-bg: rgba(56, 189, 248, 0.14);
-      --amber: #f59e0b;
-      --amber-bg: rgba(245, 158, 11, 0.15);
-      --red: #ef4444;
-      --red-bg: rgba(239, 68, 68, 0.15);
-      --radius: 16px;
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 16px;
-      line-height: 1.45;
+    html, body {
+      background-color: #0b0f17;
+      color: #f1f5f9;
       overflow-x: hidden;
     }
-
-    .app-shell {
-      max-width: 540px;
-      margin: 0 auto;
-      min-height: 100vh;
-      padding: 12px 12px 104px;
+    .k-toast-enter {
+      animation: kFadeIn 0.2s ease-out;
     }
-
-    /* Header */
-    .topbar {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px;
-      margin-bottom: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    @keyframes kFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    .topbar-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      user-select: none;
-      touch-action: manipulation;
-    }
-    .logo-k {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--emerald), #059669);
-      color: #032216;
-      font-weight: 900;
-      font-size: 24px;
-      display: grid;
-      place-items: center;
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.35);
-      flex-shrink: 0;
-    }
-    .brand h1 { margin: 0; font-size: 19px; letter-spacing: -0.3px; }
-    .brand small { display: block; color: var(--muted); font-size: 12px; }
-
-    .status-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-    }
-    .pill-btn { cursor: pointer; }
-    .pill-ok { background: var(--emerald-bg); border-color: rgba(16, 185, 129, 0.45); color: #34d399; }
-    .pill-warn { background: var(--amber-bg); border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }
-    .pill-sky { background: var(--sky-bg); border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
-    .pill-err { background: var(--red-bg); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
-
-    /* Cards & Layout */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 15px;
-      margin-bottom: 12px;
-    }
-    .card h2 { margin: 0 0 10px; font-size: 17px; font-weight: 800; }
-    .card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 390px) { .grid-2 { grid-template-columns: 1fr; } }
-
-    .kpi {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 13px;
-    }
-    .kpi .lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
-    .kpi .val { font-size: 23px; font-weight: 900; margin-top: 3px; font-variant-numeric: tabular-nums; }
-    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
-
-    /* Buttons */
-    .btn {
-      width: 100%;
-      min-height: 46px;
-      border: none;
-      border-radius: 12px;
-      padding: 11px 14px;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      text-decoration: none;
-      transition: transform 0.12s ease, opacity 0.15s ease;
-    }
-    .btn:active { transform: scale(0.98); }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: var(--emerald); color: #032216; }
-    .btn-sky { background: var(--sky); color: #082f49; }
-    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-    .btn-amber { background: var(--amber); color: #1c1917; }
-    .btn-danger { background: var(--red); color: #ffffff; }
-    .btn-sm { min-height: 36px; padding: 7px 11px; font-size: 13px; width: auto; border-radius: 10px; }
-
-    /* Forms */
-    .field { margin-bottom: 11px; }
-    .field label { display: block; font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
-    input, select, textarea {
-      width: 100%;
-      background: #0b1220;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      font-size: 15px;
-      font-family: inherit;
-      outline: none;
-    }
-    input:focus, select:focus, textarea:focus { border-color: var(--sky); }
-
-    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .item-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 12px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      margin-bottom: 8px;
-    }
-
-    /* Banners & Badges */
-    .banner {
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 10px;
-    }
-    .banner-warn { background: var(--amber-bg); border: 1px solid rgba(245, 158, 11, 0.5); color: #fcd34d; }
-    .banner-err { background: var(--red-bg); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; }
-    .banner-ok { background: var(--emerald-bg); border: 1px solid rgba(16, 185, 129, 0.5); color: #6ee7b7; }
-    .banner-sky { background: var(--sky-bg); border: 1px solid rgba(56, 189, 248, 0.5); color: #bae6fd; }
-
-    /* OCR Semáforos */
-    .sem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
-    .sem-pill {
-      padding: 9px 10px;
-      border-radius: 11px;
-      font-size: 13px;
-      font-weight: 700;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-    }
-    .sem-green { background: var(--emerald-bg); border-color: var(--emerald); color: #34d399; }
-    .sem-yellow { background: var(--amber-bg); border-color: var(--amber); color: #fbbf24; }
-    .sem-red { background: var(--red-bg); border-color: var(--red); color: #f87171; }
-
-    /* Tables */
-    .tbl-wrap { overflow-x: auto; }
-    table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-    table.tbl th, table.tbl td {
-      border-bottom: 1px solid var(--border);
-      padding: 8px 6px;
-      text-align: left;
-      vertical-align: middle;
-    }
-    table.tbl th { color: var(--muted); font-weight: 700; }
-
-    /* Bottom Navigation */
-    .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: rgba(17, 24, 39, 0.96);
-      backdrop-filter: blur(10px);
-      border-top: 1px solid var(--border);
-      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-      display: flex;
-      justify-content: center;
-      z-index: 40;
-    }
-    .nav-inner {
-      width: 100%;
-      max-width: 540px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-    .nav-btn {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid transparent;
-      border-radius: 12px;
-      padding: 10px 6px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .nav-btn.active {
-      background: var(--emerald-bg);
-      color: #34d399;
-      border-color: rgba(16, 185, 129, 0.4);
-    }
-
-    /* Modals */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 23, 0.82);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 12px;
-      z-index: 80;
-    }
-    .modal-backdrop.open { display: flex; }
-    @media (min-width: 560px) { .modal-backdrop { align-items: center; } }
-    .modal-box {
-      width: 100%;
-      max-width: 520px;
-      max-height: 90vh;
-      overflow-y: auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-    }
-
-    .pin-reveal {
-      font-size: 34px;
-      font-weight: 900;
-      letter-spacing: 8px;
-      text-align: center;
-      background: var(--surface-2);
-      border: 2px solid var(--emerald);
-      color: #34d399;
-      border-radius: 14px;
-      padding: 14px;
-      margin: 12px 0;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Toast */
-    .toast {
-      position: fixed;
-      top: 14px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #0f172a;
-      border: 1px solid var(--emerald);
-      color: #fff;
-      padding: 11px 16px;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 700;
-      z-index: 120;
-      display: none;
-      max-width: 92vw;
-      text-align: center;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
-    }
-    .toast.show { display: block; }
-
-    .muted { color: var(--muted); font-size: 13px; }
-    footer.copyright {
-      text-align: center;
-      color: var(--muted);
-      font-size: 12px;
-      padding: 12px 8px 6px;
-      opacity: 0.85;
-    }
-    .subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-    .img-preview { max-width: 100%; max-height: 160px; border-radius: 10px; border: 1px solid var(--border); margin-top: 6px; display: block; }
   </style>
 </head>
-<body>
-  <!-- =========================================================================
-       BLOQUE 02: ESTRUCTURA BASE HTML Y CONTENEDORES PRINCIPALES
-       ========================================================================= -->
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="topbar-row">
-        <div class="brand" data-act="brandTap" title="5 toques rápidos para Panel Maestro">
-          <div class="logo-k">K</div>
+<body class="bg-kbg text-slate-100 min-h-screen pb-24 antialiased">
+  <!-- Contenedor principal -->
+  <div id="app" class="max-w-5xl mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <!-- Encabezado con emblema K destacado -->
+    <header class="bg-kcard border border-kborder rounded-2xl p-4 flex flex-col gap-3.5 shadow-lg shadow-black/30">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-3.5">
+          <button
+            id="brandKBtn"
+            type="button"
+            aria-label="Logo Kondo — 5 toques en Nube para abrir Panel Maestro"
+            title="5 toques en Nube para abrir Panel Maestro"
+            class="w-14 h-14 shrink-0 rounded-2xl bg-gradient-to-br from-emerald-400/35 via-emerald-500/20 to-teal-500/20 border-2 border-emerald-300 text-emerald-100 font-black text-3xl leading-none flex items-center justify-center shadow-lg shadow-emerald-500/25 ring-4 ring-emerald-400/15 hover:scale-105 active:scale-95 transition"
+          >
+            K
+          </button>
           <div>
-            <h1>Kondo</h1>
-            <small id="commSubtitle">Cuentas claras para tu comunidad</small>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white leading-none">Kondo</h1>
+              <span id="modeBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">Demo</span>
+              <span id="roleBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Invitado</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1.5">
+              Comunidad: <strong id="activeCommunityName" class="text-slate-100">—</strong>
+            </p>
           </div>
         </div>
-        <button class="pill pill-btn" type="button" data-act="syncBcv" id="bcvBtn" title="Actualizar tasa BCV">
-          <span id="bcvText">BCV: Bs. --</span> 🔄
-        </button>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <!-- Tarjeta destacada de la tasa USD del día -->
+          <div class="bg-emerald-500/10 border border-emerald-400/40 rounded-xl px-3.5 py-2 flex items-center gap-2.5 shadow-sm">
+            <div>
+              <span class="block text-[10px] uppercase tracking-wider text-emerald-200/80 font-semibold leading-none">Tasa USD del día</span>
+              <strong id="fxRateText" class="text-sm sm:text-base font-black text-emerald-300 leading-tight">Cargando...</strong>
+            </div>
+          </div>
+          <button id="toggleModeBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+            Cambiar a Nube
+          </button>
+          <button id="refreshFxBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/40 transition">
+            Refrescar USD
+          </button>
+          <button id="openAuthBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/40 transition">
+            Acceso Cloud
+          </button>
+        </div>
       </div>
-      <div class="status-strip">
-        <span class="pill pill-warn" id="cloudBadge">🟡 Modo local</span>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <span class="pill pill-sky" id="authBadge" style="display:none;">🔐 Auth</span>
-          <span class="pill" id="idleBadge" style="display:none;">⏱️ 05:00</span>
+
+      <!-- Barra de estado de acceso y aviso de 5 toques -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-950/70 border border-kborder rounded-xl px-3.5 py-2.5 text-xs text-slate-300">
+        <div id="accessBanner">
+          Modo <strong>Demo</strong> activo. En <strong>Nube</strong>, el Panel Maestro permanece oculto hasta dar 5 toques en la <strong>K</strong> (≤ 2.5s).
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="kTapIndicator" class="text-emerald-300 font-medium"></span>
+          <button id="openMaestroDemoBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 font-semibold">
+            Abrir Maestro (Demo)
+          </button>
         </div>
       </div>
     </header>
 
-    <main id="mainView"></main>
+    <!-- Notificación no bloqueante -->
+    <div id="toastBox" class="hidden k-toast-enter bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between gap-3">
+      <span id="toastText"></span>
+      <button id="toastCloseBtn" type="button" class="text-xs underline text-emerald-100">Cerrar</button>
+    </div>
 
-    <footer class="copyright">
-      © 2026 Kondo · Propiedad intelectual de Lisandro Peralta · Todos los derechos reservados.
-    </footer>
+    <!-- PESTAÑA 1: RESIDENTES -->
+    <section id="panel-residentes" class="tab-panel space-y-4">
+      <div class="bg-kcard border border-kborder rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-white">Reportar pago de condominio</h2>
+            <p class="text-xs sm:text-sm text-slate-400">Freno anti-duplicados por referencia + semáforo OCR de 4 estados.</p>
+          </div>
+          <span id="fxMetaBadge" class="text-xs px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300">
+            Tasa automática activa
+          </span>
+        </div>
+
+        <form id="reportForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label for="repUnidad" class="block text-xs text-slate-400 mb-1">Unidad / Casa</label>
+            <input id="repUnidad" required placeholder="Ej. A-01" class="w-full bg-slate-950 border border-kborder rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="repRef" class="block text-xs text-slate-400 mb-1">Referencia bancaria</label>
+            <input id="repRef" required placeholder="Ej. 994812" class="w-full bg-slate-950 border border-kborder rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="repMontoUsd" class="block text-xs text-slate-400 mb-1">Monto (USD)</label>
+            <input id="repMontoUsd" required type="number" step="0.01" min="0.01" placeholder="0.00" class="w-full bg-slate-950 border border-kborder rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="repOcr" class="block text-xs text-slate-400 mb-1">Semáforo OCR</label>
+            <select id="repOcr" class="w-full bg-slate-950 border border-kborder rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
+              <option value="VERDE">VERDE — Coincidencia exacta</option>
+              <option value="AMARILLO">AMARILLO — Revisión leve</option>
+              <option value="NARANJA">NARANJA — Diferencia de monto</option>
+              <option value="ROJO">ROJO — Riesgo / ilegible</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+            <div class="text-sm text-slate-300">
+              Equivalente estimado: <strong id="repBsPreview" class="text-emerald-300">0.00 Bs</strong>
+              <span id="dupGuardHint" class="ml-2 text-xs text-slate-400"></span>
+            </div>
+            <button type="submit" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+              Enviar reporte
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Simulador visual de 4 semáforos OCR -->
+      <div class="bg-kcard border border-kborder rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold text-slate-200">Freno Inteligente OCR — 4 Semáforos</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3">
+            <div class="font-bold text-emerald-300">VERDE</div>
+            <p class="text-slate-300 mt-1">Listo para aprobación rápida de Junta.</p>
+          </div>
+          <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
+            <div class="font-bold text-amber-300">AMARILLO</div>
+            <p class="text-slate-300 mt-1">Verifica fecha o banco emisor.</p>
+          </div>
+          <div class="bg-orange-500/10 border border-orange-500/30 rounded-xl p-3">
+            <div class="font-bold text-orange-300">NARANJA</div>
+            <p class="text-slate-300 mt-1">Cotejar diferencia en Bs/USD.</p>
+          </div>
+          <div class="bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">
+            <div class="font-bold text-rose-300">ROJO</div>
+            <p class="text-slate-300 mt-1">Retenido por posible duplicado/error.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: TRANSPARENCIA -->
+    <section id="panel-transparencia" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-kcard border border-kborder rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Ingresos aprobados (USD)</p>
+          <p id="kpiIngresos" class="text-2xl font-black text-emerald-300 mt-1">$0.00</p>
+          <p id="kpiIngresosBs" class="text-xs text-slate-400 mt-1">0.00 Bs</p>
+        </div>
+        <div class="bg-kcard border border-kborder rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Egresos registrados (USD)</p>
+          <p id="kpiEgresos" class="text-2xl font-black text-rose-300 mt-1">$0.00</p>
+          <p id="kpiEgresosBs" class="text-xs text-slate-400 mt-1">0.00 Bs</p>
+        </div>
+        <div class="bg-kcard border border-kborder rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Balance neto (USD)</p>
+          <p id="kpiBalance" class="text-2xl font-black text-sky-300 mt-1">$0.00</p>
+          <p id="kpiPendientes" class="text-xs text-amber-300 mt-1">0 reportes pendientes</p>
+        </div>
+      </div>
+
+      <div class="bg-kcard border border-kborder rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 class="text-base font-bold text-white">Desglose de ingresos y egresos</h2>
+          <span class="text-xs text-slate-400">Comunidad activa</span>
+        </div>
+        <div id="ledgerList" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-kcard border border-kborder rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold text-white">Reportes recientes</h3>
+        <div id="recentReportsList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 3: JUNTA -->
+    <section id="panel-junta" class="tab-panel hidden space-y-4">
+      <div class="bg-kcard border border-kborder rounded-2xl p-4 space-y-2">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <h2 class="text-base font-bold text-white">Estado de rol y tesorería</h2>
+          <span id="treasurerInfo" class="text-xs text-emerald-300 font-medium"></span>
+        </div>
+        <p class="text-xs text-slate-400">
+          Maestros autorizados: <code class="text-slate-200">lisandroperalta14@gmail.com</code>, <code class="text-slate-200">guskarglipinto@gmail.com</code>. Cada comunidad tiene un único tesorero asignado.
+        </p>
+      </div>
+
+      <!-- Cola de aprobación/rechazo -->
+      <div class="bg-kcard border border-kborder rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">Cola de conciliación</h3>
+          <span id="queueCount" class="text-xs text-slate-400">0</span>
+        </div>
+        <div id="queueList" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Padrón privado -->
+      <div class="bg-kcard border border-kborder rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-sm font-bold text-white">Padrón privado de unidades</h3>
+          <span class="text-xs text-amber-300">Restringido por rol en Nube</span>
+        </div>
+        <form id="padronForm" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <input id="padUnidad" required placeholder="Unidad (ej. B-02)" class="bg-slate-950 border border-kborder rounded-xl px-3 py-2 text-sm" />
+          <input id="padTitular" required placeholder="Titular / Propietario" class="bg-slate-950 border border-kborder rounded-xl px-3 py-2 text-sm" />
+          <select id="padEstado" class="bg-slate-950 border border-kborder rounded-xl px-3 py-2 text-sm">
+            <option value="true">Solvente</option>
+            <option value="false">Pendiente</option>
+          </select>
+          <button type="submit" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm">
+            Guardar unidad
+          </button>
+        </form>
+        <div id="padronGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+    </section>
   </div>
 
-  <nav class="bottom-nav" aria-label="Navegación principal">
-    <div class="nav-inner">
-      <button class="nav-btn active" type="button" data-tab="resumen" data-act="switchTab">📊 Resumen</button>
-      <button class="nav-btn" type="button" data-tab="cuenta" data-act="switchTab">🏠 Mi Cuenta</button>
-      <button class="nav-btn" type="button" data-tab="junta" data-act="switchTab">🛡️ Junta</button>
+  <!-- BARRA INFERIOR FIJA DE 3 PESTAÑAS (Maestro NO está aquí) -->
+  <nav aria-label="Navegación principal" class="fixed bottom-0 inset-x-0 z-40 bg-kcard/95 backdrop-blur border-t border-kborder">
+    <div class="max-w-5xl mx-auto grid grid-cols-3 gap-2 px-3 py-2.5">
+      <button type="button" data-tab="residentes" class="nav-tab py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 text-slate-950 transition">
+        Residentes
+      </button>
+      <button type="button" data-tab="transparencia" class="nav-tab py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 transition">
+        Transparencia
+      </button>
+      <button type="button" data-tab="junta" class="nav-tab py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 transition">
+        Junta
+      </button>
     </div>
   </nav>
 
-  <div class="modal-backdrop" id="modalBackdrop">
-    <div class="modal-box" id="modalBox"></div>
+  <!-- PANEL MAESTRO OCULTO (Modal / Drawer) -->
+  <div id="maestroDrawer" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-kcard border border-kborder rounded-t-3xl sm:rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-5 space-y-5">
+      <div class="flex items-center justify-between gap-3 border-b border-kborder pb-3">
+        <div>
+          <h2 class="text-lg font-black text-white">Panel Maestro — Multi-Comunidad</h2>
+          <p class="text-xs text-slate-400">Sin campo de tasa manual (usa USD automático del día) · 1 tesorero por comunidad.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="lockMaestroBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/40">
+            Bloquear
+          </button>
+          <button id="closeMaestroBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">
+            Cerrar
+          </button>
+        </div>
+      </div>
+
+      <!-- Crear / Editar Comunidad -->
+      <form id="commForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-950/70 border border-kborder rounded-2xl p-4">
+        <input type="hidden" id="commEditId" />
+        <div>
+          <label for="commNombre" class="block text-xs text-slate-400 mb-1">Nombre de urbanización</label>
+          <input id="commNombre" required placeholder="Ej. Residencia Araguaney" class="w-full bg-kcard border border-kborder rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="commSector" class="block text-xs text-slate-400 mb-1">Sector / Municipio</label>
+          <input id="commSector" required placeholder="Ej. Palo Negro, Aragua" class="w-full bg-kcard border border-kborder rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="commUnidades" class="block text-xs text-slate-400 mb-1">Total de unidades</label>
+          <input id="commUnidades" required type="number" min="1" placeholder="96" class="w-full bg-kcard border border-kborder rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="commTreasurer" class="block text-xs text-slate-400 mb-1">Correo único del tesorero</label>
+          <input id="commTreasurer" required type="email" placeholder="tesorero@comunidad.com" class="w-full bg-kcard border border-kborder rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="sm:col-span-2 flex items-center justify-end gap-2">
+          <button id="commCancelBtn" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200">
+            Cancelar edición
+          </button>
+          <button id="commSubmitBtn" type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950">
+            Crear urbanización
+          </button>
+        </div>
+      </form>
+
+      <!-- Lista de comunidades -->
+      <div id="commList" class="space-y-2.5"></div>
+
+      <!-- Rotación de PIN con SHA-256 + salt -->
+      <div class="bg-slate-950/70 border border-kborder rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-sm font-bold text-white">Rotación de PIN Maestro (SHA-256 + salt)</h3>
+          <span id="pinMetaText" class="text-xs text-slate-400">Sin rotar aún</span>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input id="newPinInput" type="password" inputmode="numeric" minlength="4" placeholder="Nuevo PIN (mín. 4 dígitos)" class="flex-1 bg-kcard border border-kborder rounded-xl px-3 py-2 text-sm" />
+          <button id="rotatePinBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950">
+            Rotar PIN
+          </button>
+        </div>
+        <p id="pinHashPreview" class="text-[11px] font-mono text-emerald-300 break-all"></p>
+      </div>
+
+      <!-- Bitácora exportable JSON -->
+      <div class="bg-slate-950/70 border border-kborder rounded-2xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-sm font-bold text-white">Bitácora de sincronización (JSON)</h3>
+          <div class="flex gap-2">
+            <button id="exportLogsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              Exportar JSON
+            </button>
+            <button id="copyLogsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">
+              Copiar
+            </button>
+          </div>
+        </div>
+        <pre id="syncLogPre" class="text-xs font-mono bg-kbg border border-kborder rounded-xl p-3 max-h-48 overflow-auto text-emerald-300"></pre>
+      </div>
+    </div>
   </div>
-  <div class="toast" id="toastEl" aria-live="polite"></div>
 
-  <script>
-  (function () {
-    "use strict";
+  <!-- Modal Acceso Cloud -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden bg-black/75 items-center justify-center p-4">
+    <div class="bg-kcard border border-kborder rounded-2xl w-full max-w-md p-5 space-y-4">
+      <h2 class="text-lg font-bold text-white">Sesión Firebase (kondo-condominio)</h2>
+      <p class="text-xs text-slate-400">
+        Simula la sesión activa para validar el aislamiento por rol y tesorero único antes de conectar el SDK en producción.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label for="authEmail" class="block text-xs text-slate-400 mb-1">Correo electrónico</label>
+          <input id="authEmail" type="email" value="lisandroperalta14@gmail.com" class="w-full bg-slate-950 border border-kborder rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="authRole" class="block text-xs text-slate-400 mb-1">Rol de sesión</label>
+          <select id="authRole" class="w-full bg-slate-950 border border-kborder rounded-xl px-3 py-2 text-sm">
+            <option value="master_admin">master_admin</option>
+            <option value="tesorero">tesorero (comunidad asignada)</option>
+            <option value="residente">residente</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="closeAuthBtn" type="button" class="px-3 py-2 rounded-xl text-xs bg-slate-800 text-slate-200">Cancelar</button>
+        <button id="logoutAuthBtn" type="button" class="px-3 py-2 rounded-xl text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40">Cerrar sesión</button>
+        <button id="loginAuthBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Entrar</button>
+      </div>
+    </div>
+  </div>
 
-    /* =========================================================================
-     * BLOQUE 03: MANEJO GLOBAL DE ERRORES, CONSTANTES Y ESTADO EN MEMORIA
-     * ========================================================================= */
-    window.onerror = function (msg, src, line) {
-      console.error("Kondo Global Error:", msg, src, line);
-      const t = document.getElementById("toastEl");
-      if (t) {
-        t.textContent = "⚠️ Aviso técnico recuperado: " + String(msg || "Error inesperado");
-        t.classList.add("show");
-      }
-      return true;
+  <script type="module">
+    const MASTER_EMAILS = ['lisandroperalta14@gmail.com', 'guskarglipinto@gmail.com'];
+    const STORAGE_KEY = 'kondo_v3_state';
+    const FX_CACHE_KEY = 'kondo_v3_fx_cache';
+
+    const initialState = {
+      mode: 'demo', // 'demo' | 'nube'
+      maestroUnlockedInCloud: false,
+      activeTab: 'residentes',
+      activeCommunityId: 'urb-araguaney',
+      fxRate: 52.85,
+      fxSource: 'respaldo-local',
+      user: null, // { email, role }
+      pinRecord: null, // { saltHex, hashHex, rotatedAt }
+      communities: [
+        {
+          id: 'urb-araguaney',
+          nombre: 'Residencia Araguaney',
+          sector: 'Palo Negro, Aragua',
+          unidades: 96,
+          treasurerEmail: 'tesorero.araguaney@kondo.local',
+          activa: true
+        },
+        {
+          id: 'urb-parque',
+          nombre: 'Conjunto El Parque',
+          sector: 'Maracay, Aragua',
+          unidades: 120,
+          treasurerEmail: 'tesorero.parque@kondo.local',
+          activa: true
+        }
+      ],
+      padron: [
+        { communityId: 'urb-araguaney', unidad: 'A-01', titular: 'Familia Mendoza', solvente: true },
+        { communityId: 'urb-araguaney', unidad: 'A-02', titular: 'Familia Rivas', solvente: false },
+        { communityId: 'urb-parque', unidad: 'B-10', titular: 'Familia Silva', solvente: true }
+      ],
+      expenses: [
+        { id: 'exp-1', communityId: 'urb-araguaney', concepto: 'Mantenimiento de bombas', montoUsd: 110, estado: 'APROBADO' },
+        { id: 'exp-2', communityId: 'urb-parque', concepto: 'Iluminación áreas comunes', montoUsd: 75, estado: 'APROBADO' }
+      ],
+      reports: [
+        { id: 'rep-1', communityId: 'urb-araguaney', unidad: 'A-01', ref: '774120', montoUsd: 45, fxAtReport: 52.85, ocr: 'VERDE', estado: 'APROBADO' },
+        { id: 'rep-2', communityId: 'urb-araguaney', unidad: 'A-02', ref: '774121', montoUsd: 45, fxAtReport: 52.85, ocr: 'AMARILLO', estado: 'PENDIENTE' }
+      ],
+      logs: []
     };
 
-    const LS_PUBLIC_KEY = "kondo_v7_public_estado";
-    const LS_PRIV_KEY = "kondo_v7_privado_directorio";
-    const LS_REPORTS_KEY = "kondo_v7_reportes";
-    const LS_FB_CFG_KEY = "kondo_v7_firebase_cfg";
-    const LS_FB_ENABLED_KEY = "kondo_v7_firebase_enabled";
-    const LS_LOCKOUT_KEY = "kondo_v7_lockouts";
+    let state = loadState();
+    let kTapTimes = [];
+    let toastTimer = null;
 
-    const DEFAULT_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyAFZbs4qbotQnThrJFBWhepxLAlER1sldg",
-      authDomain: "kondo-condominio.firebaseapp.com",
-      projectId: "kondo-condominio",
-      storageBucket: "kondo-condominio.firebasestorage.app",
-      messagingSenderId: "149140015667",
-      appId: "1:149140015667:web:3c2bffa8be5ffba66fb146"
-    };
-
-    const State = {
-      pub: null,          // kondo_public/estado
-      priv: {},           // kondo_privado/directorio
-      reports: [],        // kondo_reportes[]
-      tab: "resumen",
-      juntaSub: "pagos",
-      masterSub: "nube",
-      selectedCasaId: "",
-      casaUnlocked: false,
-      juntaUnlocked: false,
-      masterUnlocked: false,
-      brandTaps: 0,
-      brandTapTimer: null,
-      cloudLive: false,
-      cloudEnabled: true,
-      authUser: null,
-      fbApp: null,
-      fbDb: null,
-      fbAuth: null,
-      unsubs: [],
-      lastActivity: Date.now(),
-      importPreview: [],
-      receiptImgData: ""
-    };
-
-    const $ = (s, r = document) => r.querySelector(s);
-    const fmtUSD = (n) => "$" + Number(n || 0).toFixed(2);
-    const fmtBs = (n) => "Bs. " + Number(n || 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const normDigits = (s) => String(s || "").replace(/[^0-9]/g, "");
-    const normRef = (s) => normDigits(s).replace(/^0+/, "") || "0";
-    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const todayIso = () => new Date().toISOString().slice(0, 10);
-
-    function toast(msg) {
-      const el = $("#toastEl");
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.add("show");
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => el.classList.remove("show"), 3000);
-    }
-
-    function copyText(text, okMsg) {
+    function loadState() {
       try {
-        const ta = document.createElement("textarea");
-        ta.value = String(text || "");
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.top = "-9999px";
-        document.body.appendChild(ta);
-        ta.select();
-        ta.setSelectionRange(0, ta.value.length);
-        const ok = document.execCommand("copy");
-        document.body.removeChild(ta);
-        toast(ok ? (okMsg || "Copiado al portapapeles") : "No se pudo copiar");
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(initialState);
+        return { ...structuredClone(initialState), ...JSON.parse(raw) };
       } catch {
-        toast("No se pudo copiar");
+        return structuredClone(initialState);
       }
     }
 
-    function waLink(phone, msg) {
-      let d = normDigits(phone);
-      if (d.startsWith("0")) d = "58" + d.slice(1);
-      else if (d.length === 10) d = "58" + d;
-      return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
-    /* =========================================================================
-     * BLOQUE 04: SEGURIDAD CRIPTOGRÁFICA (SHA-256 + SAL, LOCKOUT, INACTIVIDAD)
-     * ========================================================================= */
-    const Security = {
-      randomSalt() {
-        const arr = new Uint8Array(8);
-        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
-        else for (let i = 0; i < 8; i++) arr[i] = Math.floor(Math.random() * 256);
-        return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
-      },
-      // Fallback SHA-256 puro determinístico si crypto.subtle no está disponible
-      sha256Fallback(ascii) {
-        function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
-        const maxWord = Math.pow(2, 32);
-        const words = [];
-        const bitLen = ascii.length * 8;
-        const hash = Security._h || (Security._h = []);
-        const k = Security._k || (Security._k = []);
-        let pc = k.length;
-        const comp = {};
-        for (let c = 2; pc < 64; c++) {
-          if (!comp[c]) {
-            for (let i = 0; i < 313; i += c) comp[i] = c;
-            hash[pc] = (Math.pow(c, 0.5) * maxWord) | 0;
-            k[pc++] = (Math.pow(c, 1 / 3) * maxWord) | 0;
-          }
-        }
-        let s = ascii + "\x80";
-        while (s.length % 64 - 56) s += "\x00";
-        for (let i = 0; i < s.length; i++) words[i >> 2] |= s.charCodeAt(i) << ((3 - i) % 4) * 8;
-        words[words.length] = (bitLen / maxWord) | 0;
-        words[words.length] = bitLen;
-        const h = hash.slice(0, 8);
-        for (let j = 0; j < words.length;) {
-          const w = words.slice(j, j += 16);
-          const oldH = h.slice(0);
-          for (let i = 0; i < 64; i++) {
-            const w15 = w[i - 15], w2 = w[i - 2];
-            const a = h[0], e = h[4];
-            const t1 = h[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & h[5]) ^ ((~e) & h[6])) + k[i] +
-              (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
-            const t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]));
-            h.unshift((t1 + t2) | 0);
-            h[4] = (h[4] + t1) | 0;
-            h.pop();
-          }
-          for (let i = 0; i < 8; i++) h[i] = (h[i] + oldH[i]) | 0;
-        }
-        let out = "";
-        for (let i = 0; i < 8; i++) for (let j = 3; j + 1; j--) out += ((h[i] >> (j * 8)) & 255).toString(16).padStart(2, "0");
-        return out;
-      },
-      async hashPin(pin, salt) {
-        const payload = `KONDO_V7::${salt}::${String(pin || "").trim()}`;
-        try {
-          if (window.crypto && crypto.subtle && window.TextEncoder) {
-            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
-            return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-          }
-        } catch {}
-        return Security.sha256Fallback(payload);
-      },
-      async verifyPin(pin, salt, expectedHash) {
-        if (!expectedHash || !salt) return false;
-        const h = await Security.hashPin(pin, salt);
-        return h === expectedHash;
-      },
-      randomPin(len = 4) {
-        let s = "";
-        for (let i = 0; i < len; i++) s += String(Math.floor(Math.random() * 10));
-        return s;
-      },
-      getLockouts() {
-        try { return JSON.parse(localStorage.getItem(LS_LOCKOUT_KEY) || "{}"); } catch { return {}; }
-      },
-      saveLockouts(obj) {
-        try { localStorage.setItem(LS_LOCKOUT_KEY, JSON.stringify(obj)); } catch {}
-      },
-      remainingSec(scope) {
-        const rec = Security.getLockouts()[scope];
-        if (!rec || !rec.until || rec.until <= Date.now()) return 0;
-        return Math.ceil((rec.until - Date.now()) / 1000);
-      },
-      registerFail(scope) {
-        const all = Security.getLockouts();
-        const rec = all[scope] || { tries: 0, level: 0, until: 0 };
-        rec.tries += 1;
-        if (rec.tries >= 3) {
-          rec.level = Math.min(3, (rec.level || 0) + 1);
-          const secs = rec.level === 1 ? 30 : (rec.level === 2 ? 60 : 120);
-          rec.until = Date.now() + secs * 1000;
-          rec.tries = 0;
-          toast(`🔒 Bloqueo anti-fuerza bruta: espera ${secs}s.`);
-        }
-        all[scope] = rec;
-        Security.saveLockouts(all);
-      },
-      clearFail(scope) {
-        const all = Security.getLockouts();
-        if (all[scope]) { delete all[scope]; Security.saveLockouts(all); }
-      },
-      touchActivity() {
-        State.lastActivity = Date.now();
-      },
-      tickInactivity() {
-        const activeSession = State.casaUnlocked || State.juntaUnlocked || State.masterUnlocked;
-        const badge = $("#idleBadge");
-        if (!activeSession) {
-          if (badge) badge.style.display = "none";
-          return;
-        }
-        const remMs = 5 * 60 * 1000 - (Date.now() - State.lastActivity);
-        if (remMs <= 0) {
-          State.casaUnlocked = false;
-          State.juntaUnlocked = false;
-          State.masterUnlocked = false;
-          Modals.close();
-          toast("⏱️ Sesión cerrada automáticamente por inactividad (5 min).");
-          App.render();
-          return;
-        }
-        if (badge) {
-          const sec = Math.ceil(remMs / 1000);
-          const mm = String(Math.floor(sec / 60)).padStart(2, "0");
-          const ss = String(sec % 60).padStart(2, "0");
-          badge.style.display = "inline-flex";
-          badge.textContent = `⏱️ ${mm}:${ss}`;
-        }
-      }
-    };
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastText').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 4200);
+    }
 
-    /* =========================================================================
-     * BLOQUE 05: CONECTOR FIREBASE (AUTH + FIRESTORE TIEMPO REAL + MODO LOCAL)
-     * ========================================================================= */
-    const Cloud = {
-      getConfig() {
-        try {
-          const saved = JSON.parse(localStorage.getItem(LS_FB_CFG_KEY) || "null");
-          return saved && saved.apiKey && saved.projectId ? saved : DEFAULT_FIREBASE_CONFIG;
-        } catch {
-          return DEFAULT_FIREBASE_CONFIG;
-        }
-      },
-      setConfig(cfg) {
-        localStorage.setItem(LS_FB_CFG_KEY, JSON.stringify(cfg));
-      },
-      isEnabled() {
-        const raw = localStorage.getItem(LS_FB_ENABLED_KEY);
-        return raw === null ? true : raw === "1";
-      },
-      setEnabled(flag) {
-        localStorage.setItem(LS_FB_ENABLED_KEY, flag ? "1" : "0");
-        State.cloudEnabled = flag;
-      },
-      clearUnsubs() {
-        State.unsubs.forEach((fn) => { try { fn(); } catch {} });
-        State.unsubs = [];
-      },
-      updateBadges() {
-        const cb = $("#cloudBadge");
-        const ab = $("#authBadge");
-        if (cb) {
-          cb.className = "pill " + (State.cloudLive ? "pill-ok" : "pill-warn");
-          cb.textContent = State.cloudLive ? "🟢 Nube en vivo" : "🟡 Modo local";
-        }
-        if (ab) {
-          if (State.authUser) {
-            ab.style.display = "inline-flex";
-            ab.textContent = "🔐 Auth";
-            ab.title = State.authUser.email || "Autenticado";
-          } else {
-            ab.style.display = "none";
-          }
-        }
-      },
-      async init() {
-        State.cloudEnabled = Cloud.isEnabled();
-        Cloud.clearUnsubs();
-        if (!State.cloudEnabled || !window.firebase) {
-          State.cloudLive = false;
-          Cloud.updateBadges();
-          return;
-        }
-        try {
-          const cfg = Cloud.getConfig();
-          State.fbApp = window.firebase.apps.length
-            ? window.firebase.apps[0]
-            : window.firebase.initializeApp(cfg);
-          State.fbDb = window.firebase.firestore();
-          State.fbAuth = window.firebase.auth();
+    function pushLog(type, detail) {
+      state.logs.unshift({ ts: new Date().toISOString(), communityId: state.activeCommunityId, type, detail });
+      state.logs = state.logs.slice(0, 120);
+      saveState();
+      renderLogs();
+    }
 
-          State.fbAuth.onAuthStateChanged((user) => {
-            State.authUser = user || null;
-            Cloud.updateBadges();
-            if (user) Cloud.subscribePrivate();
-            App.render();
-          });
+    function getActiveCommunity() {
+      return state.communities.find((c) => c.id === state.activeCommunityId) || state.communities[0];
+    }
 
-          // Escucha en tiempo real de kondo_public/estado
-          const u1 = State.fbDb.collection("kondo_public").doc("estado").onSnapshot(
-            (snap) => {
-              State.cloudLive = true;
-              Cloud.updateBadges();
-              if (snap.exists) {
-                const remote = snap.data();
-                if (remote && (!State.pub || (remote.updatedAt || 0) >= (State.pub.updatedAt || 0))) {
-                  State.pub = remote;
-                  Persist.saveLocalOnly();
-                  App.render();
-                }
-              }
-            },
-            (err) => {
-              console.warn("Firestore public listener:", err.message);
-              State.cloudLive = false;
-              Cloud.updateBadges();
-            }
-          );
+    function isMasterEmail(email) {
+      return MASTER_EMAILS.includes((email || '').trim().toLowerCase());
+    }
 
-          // Escucha en tiempo real de kondo_reportes
-          const u2 = State.fbDb.collection("kondo_reportes").onSnapshot(
-            (qs) => {
-              const list = [];
-              qs.forEach((doc) => list.push({ id: doc.id, ...doc.data() }));
-              list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-              State.reports = list;
-              Persist.saveLocalOnly();
-              App.render();
-            },
-            (err) => {
-              console.warn("Firestore reportes listener:", err.message);
-            }
-          );
+    function canManageCommunities() {
+      if (state.mode === 'demo') return true;
+      if (!state.user) return false;
+      return state.user.role === 'master_admin' && isMasterEmail(state.user.email);
+    }
 
-          State.unsubs.push(u1, u2);
-        } catch (err) {
-          console.warn("Error iniciando Firebase:", err);
-          State.cloudLive = false;
-          Cloud.updateBadges();
-        }
-      },
-      subscribePrivate() {
-        if (!State.fbDb || !State.authUser) return;
-        const u3 = State.fbDb.collection("kondo_privado").doc("directorio").onSnapshot(
-          (snap) => {
-            if (snap.exists) {
-              State.priv = snap.data() || {};
-              Persist.saveLocalOnly();
-              App.render();
-            }
-          },
-          (err) => console.warn("Firestore privado listener:", err.message)
-        );
-        State.unsubs.push(u3);
-      },
-      async signIn(email, password) {
-        if (!State.fbAuth) throw new Error("Firebase Auth no está activo.");
-        const res = await State.fbAuth.signInWithEmailAndPassword(email, password);
-        State.authUser = res.user;
-        Cloud.updateBadges();
-        Cloud.subscribePrivate();
-        return res.user;
-      },
-      async signOut() {
-        if (State.fbAuth) await State.fbAuth.signOut();
-        State.authUser = null;
-        Cloud.updateBadges();
-      },
-      async pushPublic() {
-        if (!State.cloudEnabled || !State.fbDb || !State.authUser) return false;
-        try {
-          State.pub.updatedAt = Date.now();
-          await State.fbDb.collection("kondo_public").doc("estado").set(State.pub);
-          State.cloudLive = true;
-          Cloud.updateBadges();
-          return true;
-        } catch (err) {
-          console.warn("Error escribiendo kondo_public/estado:", err.message);
-          return false;
-        }
-      },
-      async pushPrivate() {
-        if (!State.cloudEnabled || !State.fbDb || !State.authUser) return false;
-        try {
-          await State.fbDb.collection("kondo_privado").doc("directorio").set(State.priv);
-          return true;
-        } catch (err) {
-          console.warn("Error escribiendo kondo_privado/directorio:", err.message);
-          return false;
-        }
-      },
-      async createReport(rep) {
-        if (!State.cloudEnabled || !State.fbDb) return false;
-        try {
-          await State.fbDb.collection("kondo_reportes").doc(rep.id).set(rep);
-          return true;
-        } catch (err) {
-          console.warn("Error creando reporte en nube:", err.message);
-          return false;
-        }
-      },
-      async updateReport(repId, patch) {
-        if (!State.cloudEnabled || !State.fbDb || !State.authUser) return false;
-        try {
-          await State.fbDb.collection("kondo_reportes").doc(repId).update(patch);
-          return true;
-        } catch (err) {
-          console.warn("Error actualizando reporte:", err.message);
-          return false;
-        }
-      }
-    };
+    function canOperateJunta() {
+      if (state.mode === 'demo') return true;
+      if (!state.user) return false;
+      if (state.user.role === 'master_admin' && isMasterEmail(state.user.email)) return true;
+      const comm = getActiveCommunity();
+      return state.user.role === 'tesorero' &&
+        (state.user.email || '').toLowerCase() === (comm?.treasurerEmail || '').toLowerCase();
+    }
 
-    /* =========================================================================
-     * BLOQUE 06: PERSISTENCIA LOCAL, MIGRACIÓN Y DATOS DEMO INICIALES
-     * ========================================================================= */
-    const Persist = {
-      async seed() {
-        const jSalt = Security.randomSalt();
-        const mSalt = Security.randomSalt();
-        const casas = [
-          { id: "001", etiqueta: "Casa 001", saldoUsd: 15, pin: "1001", prop: "Juan Pérez", tel: "04141112233" },
-          { id: "002", etiqueta: "Casa 002", saldoUsd: 15, pin: "1002", prop: "María Gómez", tel: "04122223344" },
-          { id: "003", etiqueta: "Casa 003", saldoUsd: 0,  pin: "1003", prop: "Carlos Ruiz", tel: "04243334455" },
-          { id: "004", etiqueta: "Casa 004", saldoUsd: 30, pin: "1004", prop: "Ana Torres",  tel: "04164445566" }
-        ];
-        const viviendasPublic = [];
-        const priv = {};
-        for (const c of casas) {
-          const s = Security.randomSalt();
-          viviendasPublic.push({
-            id: c.id,
-            etiqueta: c.etiqueta,
-            saldoUsd: c.saldoUsd,
-            pinHash: await Security.hashPin(c.pin, s),
-            pinSalt: s,
-            demoPin: true,
-            alDia: c.saldoUsd <= 0,
-            ultimoPago: c.saldoUsd <= 0 ? todayIso() : ""
-          });
-          priv[c.id] = { propietario: c.prop, telefono: c.tel, notas: "" };
-        }
-        const tasa = 58.40;
-        const pub = {
-          comunidad: "Urb. El Araguaney",
-          tasaBcv: tasa,
-          pagoMovil: {
-            banco: "0134 Banesco",
-            telefono: "04141234567",
-            rif: "J-12345678-9",
-            titular: "Condominio Urb. El Araguaney"
-          },
-          cuotaMensualUsd: 15,
-          cajaTotalUsd: 145,
-          cajaTotalBs: 145 * tasa,
-          gastos: [
-            { id: "g1", fecha: todayIso(), concepto: "Mantenimiento portón eléctrico", montoUsd: 45 },
-            { id: "g2", fecha: todayIso(), concepto: "Poda y limpieza de áreas verdes", montoUsd: 30 }
-          ],
-          viviendasPublic,
-          securityHashes: {
-            juntaHash: await Security.hashPin("1234", jSalt),
-            juntaSalt: jSalt,
-            maestroHash: await Security.hashPin("0000", mSalt),
-            maestroSalt: mSalt,
-            demoJunta: true,
-            demoMaestro: true
-          },
-          updatedAt: Date.now()
-        };
-        const reports = [
-          {
-            id: "rep_demo_1",
-            casaId: "002",
-            casaEtiqueta: "Casa 002",
-            montoBs: Number((15 * tasa).toFixed(2)),
-            montoUsd: 15,
-            tasa,
-            referencia: "88442211",
-            fecha: todayIso(),
-            metodo: "Pago Móvil",
-            destinoPm: { telefono: "04141234567", banco: "0134 Banesco", rif: "J-12345678-9" },
-            semaforos: { ref: "green", monto: "green", fecha: "green", destinoPm: "green" },
-            revisionManual: false,
-            motivoManual: "",
-            estado: "pendiente",
-            motivoExcepcion: "",
-            aprobadoPor: "",
-            createdAt: Date.now() - 3600000
-          }
-        ];
-        return { pub, priv, reports };
-      },
-      async load() {
-        try {
-          const pRaw = localStorage.getItem(LS_PUBLIC_KEY);
-          const prRaw = localStorage.getItem(LS_PRIV_KEY);
-          const rRaw = localStorage.getItem(LS_REPORTS_KEY);
-          if (pRaw) {
-            State.pub = JSON.parse(pRaw);
-            State.priv = prRaw ? JSON.parse(prRaw) : {};
-            State.reports = rRaw ? JSON.parse(rRaw) : [];
-            await Persist.migratePlaintext();
-          } else {
-            const seeded = await Persist.seed();
-            State.pub = seeded.pub;
-            State.priv = seeded.priv;
-            State.reports = seeded.reports;
-            Persist.saveLocalOnly();
-          }
-        } catch {
-          const seeded = await Persist.seed();
-          State.pub = seeded.pub;
-          State.priv = seeded.priv;
-          State.reports = seeded.reports;
-          Persist.saveLocalOnly();
-        }
-      },
-      async migratePlaintext() {
-        let changed = false;
-        const sh = State.pub.securityHashes || (State.pub.securityHashes = {});
-        if (sh.juntaPin) {
-          sh.juntaSalt = Security.randomSalt();
-          sh.juntaHash = await Security.hashPin(sh.juntaPin, sh.juntaSalt);
-          sh.demoJunta = sh.juntaPin === "1234";
-          delete sh.juntaPin;
-          changed = true;
-        }
-        if (sh.maestroPin) {
-          sh.maestroSalt = Security.randomSalt();
-          sh.maestroHash = await Security.hashPin(sh.maestroPin, sh.maestroSalt);
-          sh.demoMaestro = sh.maestroPin === "0000";
-          delete sh.maestroPin;
-          changed = true;
-        }
-        for (const v of (State.pub.viviendasPublic || [])) {
-          if (v.pin) {
-            v.pinSalt = Security.randomSalt();
-            v.pinHash = await Security.hashPin(v.pin, v.pinSalt);
-            delete v.pin;
-            changed = true;
-          }
-        }
-        if (changed) Persist.saveLocalOnly();
-      },
-      saveLocalOnly() {
-        try {
-          State.pub.cajaTotalBs = Number((Number(State.pub.cajaTotalUsd || 0) * Number(State.pub.tasaBcv || 1)).toFixed(2));
-          localStorage.setItem(LS_PUBLIC_KEY, JSON.stringify(State.pub));
-          localStorage.setItem(LS_PRIV_KEY, JSON.stringify(State.priv));
-          localStorage.setItem(LS_REPORTS_KEY, JSON.stringify(State.reports));
-        } catch {}
-      },
-      async saveAll(syncPrivate = false) {
-        Persist.saveLocalOnly();
-        await Cloud.pushPublic();
-        if (syncPrivate) await Cloud.pushPrivate();
-      }
-    };
-
-    /* =========================================================================
-     * BLOQUE 07: TASA BCV AUTOMÁTICA Y MOTOR CONTABLE
-     * ========================================================================= */
-    const Bcv = {
-      async sync(showToast = false) {
-        try {
-          const r = await fetch("https://ve.dolarapi.com/v1/dolares/oficial", { cache: "no-store" });
-          const j = await r.json();
-          const val = Number(j?.promedio || j?.venta || 0);
-          if (val > 0) {
-            State.pub.tasaBcv = val;
-            Persist.saveLocalOnly();
-            Bcv.render();
-            App.render();
-            if (showToast) toast("✓ Tasa BCV actualizada: " + fmtBs(val));
+    async function fetchDailyFx(force = false) {
+      const today = new Date().toISOString().slice(0, 10);
+      try {
+        if (!force) {
+          const cached = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || 'null');
+          if (cached && cached.date === today && Number(cached.rate) > 0) {
+            state.fxRate = Number(cached.rate);
+            state.fxSource = 'caché-hoy';
+            saveState();
+            renderHeader();
+            renderTransparency();
             return;
           }
-        } catch {}
-        Bcv.render();
-        if (showToast) toast("Sin conexión BCV. Se mantiene " + fmtBs(State.pub.tasaBcv));
-      },
-      render() {
-        const el = $("#bcvText");
-        if (el) el.textContent = "BCV: " + fmtBs(State.pub?.tasaBcv || 58.4);
-      },
-      porCobrarUsd() {
-        return (State.pub?.viviendasPublic || []).reduce((s, v) => s + Math.max(0, Number(v.saldoUsd || 0)), 0);
+        }
+        const resp = await fetch('https://ve.dolarapi.com/v1/dolares/oficial', { cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const rate = Number(data?.promedio ?? data?.venta ?? data?.compra);
+        if (!Number.isFinite(rate) || rate <= 0) throw new Error('Tasa inválida');
+        state.fxRate = rate;
+        state.fxSource = 'dolarapi';
+        localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ date: today, rate }));
+        pushLog('FX_SYNC', `Tasa USD actualizada: ${rate.toFixed(2)} Bs`);
+        showToast(`Tasa USD del día actualizada: ${rate.toFixed(2)} Bs`);
+      } catch (err) {
+        state.fxSource = 'respaldo';
+        pushLog('FX_FALLBACK', `Sin red externa (${err.message}); usando ${state.fxRate.toFixed(2)} Bs`);
+        showToast('Sin conexión FX: usando tasa en caché.');
       }
-    };
+      saveState();
+      renderHeader();
+      renderTransparency();
+    }
 
-    /* =========================================================================
-     * BLOQUE 08: MOTOR OCR (4 SEMÁFOROS) + FRENO INTELIGENTE (OPCIÓN B)
-     * ========================================================================= */
-    const Ocr = {
-      BANKS: [
-        { code: "0102", names: ["venezuela", "bdv"] },
-        { code: "0105", names: ["mercantil"] },
-        { code: "0108", names: ["provincial", "bbva"] },
-        { code: "0134", names: ["banesco"] },
-        { code: "0191", names: ["bnc", "nacional de credito"] },
-        { code: "0172", names: ["bancamiga"] },
-        { code: "0114", names: ["bancaribe"] },
-        { code: "0115", names: ["exterior"] },
-        { code: "0151", names: ["bfc", "fondo comun"] },
-        { code: "0175", names: ["bicentenario", "bdt"] }
-      ],
-      extractFromText(raw) {
-        const t = String(raw || "");
-        const refM = t.match(/(?:ref(?:erencia)?|operaci[oó]n|nro\.?)[:\s#-]*([0-9]{4,14})/i) || t.match(/\b([0-9]{6,12})\b/);
-        const amtM = t.match(/(?:bs\.?|monto|por)[:\s]*([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2}|[0-9]+(?:\.[0-9]{1,2})?)/i);
-        const dateM = t.match(/\b(\d{2})[\/\-](\d{2})[\/\-](\d{4})\b/) || t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
-        const phoneM = t.match(/\b(04(?:12|14|16|24|26)[-\s]?\d{7})\b/);
-        const rifM = t.match(/\b([JVEG]-?\d{6,9}-?\d?)\b/i);
+    async function sha256SaltedPin(pin) {
+      const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+      const saltHex = Array.from(saltBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const enc = new TextEncoder().encode(`${saltHex}:${pin}`);
+      const digest = await crypto.subtle.digest('SHA-256', enc);
+      const hashHex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      return { saltHex, hashHex, rotatedAt: new Date().toISOString() };
+    }
 
-        let bank = "";
-        const low = t.toLowerCase();
-        for (const b of Ocr.BANKS) {
-          if (low.includes(b.code) || b.names.some((n) => low.includes(n))) {
-            bank = `${b.code} ${b.names[0].charAt(0).toUpperCase() + b.names[0].slice(1)}`;
-            break;
-          }
-        }
-        let amountBs = "";
-        if (amtM && amtM[1]) {
-          const s = amtM[1];
-          amountBs = s.includes(",") ? Number(s.replace(/\./g, "").replace(",", ".")) : Number(s);
-        }
-        let fecha = "";
-        if (dateM) {
-          fecha = dateM[1].length === 4 ? `${dateM[1]}-${dateM[2]}-${dateM[3]}` : `${dateM[3]}-${dateM[2]}-${dateM[1]}`;
-        }
-        return {
-          referencia: refM ? refM[1] : "",
-          montoBs: amountBs && !isNaN(amountBs) ? amountBs.toFixed(2) : "",
-          fecha,
-          telefono: phoneM ? normDigits(phoneM[1]) : "",
-          banco: bank,
-          rif: rifM ? rifM[1].toUpperCase() : ""
-        };
-      },
-      isDuplicateRef(ref) {
-        const nr = normRef(ref);
-        if (!nr || nr === "0") return false;
-        return State.reports.some((r) => (r.estado === "pendiente" || r.estado === "aprobado") && normRef(r.referencia) === nr);
-      },
-      evaluate(form, casa) {
-        const pm = State.pub.pagoMovil || {};
-        const tasa = Number(State.pub.tasaBcv || 1);
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      renderTabs();
+    }
 
-        // 1. Semáforo Referencia (duplicado = bloqueo estricto)
-        const dup = Ocr.isDuplicateRef(form.referencia);
-        const refOk = normRef(form.referencia).length >= 4;
-        const refStatus = dup ? "red" : (refOk ? "green" : "yellow");
-        const refLabel = dup ? "⛔ Ref duplicada" : (refOk ? "Ref: ✓ Válida" : "Ref: Falta (4+ díg.)");
-
-        // 2. Semáforo Monto
-        const bs = Number(form.montoBs || 0);
-        const esperadoUsd = Number(casa?.saldoUsd || 0) > 0 ? Number(casa.saldoUsd) : Number(State.pub.cuotaMensualUsd || 15);
-        const esperadoBs = esperadoUsd * tasa;
-        const diffPct = esperadoBs > 0 ? Math.abs(bs - esperadoBs) / esperadoBs : 0;
-        const montoStatus = bs <= 0 ? "red" : (diffPct <= 0.05 ? "green" : "yellow");
-        const montoLabel = bs <= 0 ? "Monto: Inválido" : (montoStatus === "green" ? "Monto: ✓ Exacto" : "Monto: Parcial/Distinto");
-
-        // 3. Semáforo Fecha (no futura y <= 15 días)
-        const fStr = String(form.fecha || "");
-        let fechaStatus = "red", fechaLabel = "Fecha: Inválida";
-        if (/^\d{4}-\d{2}-\d{2}$/.test(fStr)) {
-          const d = new Date(fStr + "T12:00:00");
-          const now = new Date();
-          const diffDays = (now - d) / (1000 * 60 * 60 * 24);
-          if (diffDays < -0.5) { fechaStatus = "red"; fechaLabel = "Fecha: Futura ✕"; }
-          else if (diffDays <= 15) { fechaStatus = "green"; fechaLabel = "Fecha: ✓ Reciente"; }
-          else { fechaStatus = "yellow"; fechaLabel = "Fecha: Antigua (>15d)"; }
-        }
-
-        // 4. Semáforo Destino PM (Teléfono + Banco OBLIGATORIOS, RIF OPCIONAL INTELIGENTE)
-        const offPhone = normDigits(pm.telefono);
-        const inPhone = normDigits(form.destTelefono);
-        const phoneOk = offPhone.length >= 10 && inPhone === offPhone;
-
-        const offBankLow = String(pm.banco || "").toLowerCase();
-        const inBankLow = String(form.destBanco || "").toLowerCase().trim();
-        const offCode = (offBankLow.match(/\d{4}/) || [""])[0];
-        const bankOk = inBankLow.length >= 3 && (
-          (offCode && inBankLow.includes(offCode)) ||
-          offBankLow.includes(inBankLow) ||
-          inBankLow.includes(offBankLow.replace(/\d{4}/, "").trim())
-        );
-
-        const offRif = normDigits(pm.rif);
-        const inRif = normDigits(form.destRif);
-        const rifMismatch = inRif.length >= 6 && offRif.length >= 6 && inRif !== offRif;
-
-        let pmStatus = "red", pmLabel = "Destino PM: ✕";
-        if (phoneOk && bankOk && !rifMismatch) {
-          pmStatus = "green";
-          pmLabel = inRif ? "Destino: Tel+Banco+RIF ✓" : "Destino: Tel+Banco ✓";
-        } else if (rifMismatch) {
-          pmStatus = "red";
-          pmLabel = "Destino: ⛔ RIF distinto";
-        } else if (!phoneOk && !bankOk) {
-          pmStatus = "red";
-          pmLabel = "Destino: Tel y Banco ✕";
-        } else if (!phoneOk) {
-          pmStatus = "red";
-          pmLabel = "Destino: Teléfono ✕";
-        } else {
-          pmStatus = "red";
-          pmLabel = "Destino: Banco ✕";
-        }
-
-        const allGreen = refStatus === "green" && montoStatus === "green" && fechaStatus === "green" && pmStatus === "green";
-        return {
-          dup,
-          allGreen,
-          semaforos: { ref: refStatus, monto: montoStatus, fecha: fechaStatus, destinoPm: pmStatus },
-          labels: { ref: refLabel, monto: montoLabel, fecha: fechaLabel, destinoPm: pmLabel }
-        };
+    function openMaestroDrawer() {
+      if (state.mode === 'nube' && !state.maestroUnlockedInCloud) {
+        showToast('En Nube, Maestro está bloqueado. Da 5 toques en la K.');
+        return;
       }
-    };
+      document.getElementById('maestroDrawer').classList.remove('hidden');
+      renderCommunities();
+      renderPinMeta();
+      renderLogs();
+    }
 
-    /* =========================================================================
-     * BLOQUE 09: VISTAS DEL VECINO (RESUMEN LIMPIO Y MI CUENTA)
-     * ========================================================================= */
-    const Views = {
-      resumen() {
-        const p = State.pub;
-        const porCobrar = Bcv.porCobrarUsd();
-        const pm = p.pagoMovil || {};
-        return `
-          <div class="card">
-            <div class="row-between" style="margin-bottom:10px;">
-              <h2 style="margin:0;">Estado Financiero</h2>
-              <span class="pill">Cuota: ${fmtUSD(p.cuotaMensualUsd)}</span>
-            </div>
-            <div class="grid-2">
-              <div class="kpi">
-                <div class="lbl">Caja Total</div>
-                <div class="val" style="color:var(--emerald);">${fmtUSD(p.cajaTotalUsd)}</div>
-                <div class="sub">${fmtBs(p.cajaTotalUsd * p.tasaBcv)}</div>
-              </div>
-              <div class="kpi">
-                <div class="lbl">Por Cobrar</div>
-                <div class="val" style="color:var(--amber);">${fmtUSD(porCobrar)}</div>
-                <div class="sub">${fmtBs(porCobrar * p.tasaBcv)}</div>
-              </div>
-            </div>
-            <div style="margin-top:12px;">
-              <button class="btn btn-sky" type="button" data-act="openGastosModal">🧾 Ver relación de gastos</button>
-            </div>
-          </div>
+    function closeMaestroDrawer() {
+      document.getElementById('maestroDrawer').classList.add('hidden');
+    }
 
-          <div class="card">
-            <h2>Datos Oficiales para Pago Móvil</h2>
-            <div class="item-row">
-              <span><strong>Banco:</strong> ${esc(pm.banco)}</span>
-              <button class="btn btn-secondary btn-sm" type="button" data-act="copyVal" data-val="${esc(pm.banco)}">Copiar</button>
-            </div>
-            <div class="item-row">
-              <span><strong>Teléfono:</strong> ${esc(pm.telefono)}</span>
-              <button class="btn btn-secondary btn-sm" type="button" data-act="copyVal" data-val="${esc(pm.telefono)}">Copiar</button>
-            </div>
-            <div class="item-row">
-              <span><strong>RIF:</strong> ${esc(pm.rif)}</span>
-              <button class="btn btn-secondary btn-sm" type="button" data-act="copyVal" data-val="${esc(pm.rif)}">Copiar</button>
-            </div>
-            <div class="item-row">
-              <span><strong>Titular:</strong> ${esc(pm.titular)}</span>
-              <button class="btn btn-secondary btn-sm" type="button" data-act="copyVal" data-val="${esc(pm.titular)}">Copiar</button>
-            </div>
-            <button class="btn btn-primary" type="button" style="margin-top:6px;" data-act="copyAllPm">📋 Copiar todos los datos juntos</button>
-          </div>
-        `;
-      },
+    function renderHeader() {
+      const comm = getActiveCommunity();
+      document.getElementById('activeCommunityName').textContent = comm
+        ? `${comm.nombre} (${comm.activa ? 'Activa' : 'Inactiva'})`
+        : '—';
+      const fxFormatted = `${state.fxRate.toFixed(2)} Bs`;
+      document.getElementById('fxRateText').textContent = `${fxFormatted} · ${state.fxSource}`;
+      const fxMetaBadge = document.getElementById('fxMetaBadge');
+      if (fxMetaBadge) {
+        fxMetaBadge.textContent = `Tasa BCV/Día: ${fxFormatted} (${state.fxSource})`;
+      }
 
-      miCuenta() {
-        const list = State.pub.viviendasPublic || [];
-        const opts = list.map((v) =>
-          `<option value="${esc(v.id)}" ${State.selectedCasaId === v.id ? "selected" : ""}>${esc(v.etiqueta)}</option>`
-        ).join("");
-        const casa = list.find((v) => v.id === State.selectedCasaId);
-        let body = `<p class="muted">Selecciona tu vivienda para consultar tu estado de cuenta o reportar un pago.</p>`;
+      const modeBadge = document.getElementById('modeBadge');
+      const toggleModeBtn = document.getElementById('toggleModeBtn');
+      const openDemoBtn = document.getElementById('openMaestroDemoBtn');
+      if (state.mode === 'nube') {
+        modeBadge.textContent = 'Nube';
+        modeBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        toggleModeBtn.textContent = 'Cambiar a Demo';
+        openDemoBtn.classList.add('hidden');
+        document.getElementById('accessBanner').innerHTML = state.maestroUnlockedInCloud
+          ? 'Modo <strong>Nube</strong>: Panel Maestro desbloqueado por 5 toques en la <strong>K</strong>.'
+          : 'Modo <strong>Nube</strong>: Panel Maestro oculto. Da 5 toques en la <strong>K</strong> para abrirlo.';
+      } else {
+        modeBadge.textContent = 'Demo';
+        modeBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+        toggleModeBtn.textContent = 'Cambiar a Nube';
+        openDemoBtn.classList.remove('hidden');
+        document.getElementById('accessBanner').innerHTML = 'Modo <strong>Demo</strong> activo. Al pasar a <strong>Nube</strong>, Maestro se oculta hasta 5 toques en la <strong>K</strong>.';
+      }
 
-        if (casa && !State.casaUnlocked) {
-          const rem = Security.remainingSec("casa_" + casa.id);
-          body = `
-            ${rem > 0 ? `<div class="banner banner-err">🔒 Bloqueo anti-fuerza bruta activo. Espera ${rem}s.</div>` : ""}
-            <div class="field">
-              <label>PIN de acceso — ${esc(casa.etiqueta)}</label>
-              <input id="casaPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" ${rem > 0 ? "disabled" : ""} />
-            </div>
-            <button class="btn btn-primary" type="button" data-act="unlockCasa" ${rem > 0 ? "disabled" : ""}>🔓 Entrar a ${esc(casa.etiqueta)}</button>
-            ${casa.demoPin ? `<p class="muted" style="margin-top:8px;">Demo: ${esc(casa.etiqueta)} usa PIN inicial <strong>1${esc(casa.id)}</strong>.</p>` : ""}
-          `;
-        } else if (casa && State.casaUnlocked) {
-          const tasa = Number(State.pub.tasaBcv || 1);
-          const myReps = State.reports.filter((r) => r.casaId === casa.id).slice(0, 6);
-          const histHtml = myReps.map((r) => `
-            <div class="item-row">
-              <span><strong>${esc(r.fecha)}</strong> · Ref ${esc(r.referencia)}<br><span class="muted">${fmtUSD(r.montoUsd)} (${fmtBs(r.montoBs)})</span></span>
-              <span class="pill ${r.estado === "aprobado" ? "pill-ok" : (r.estado === "rechazado" ? "pill-err" : "pill-warn")}">${esc(r.estado)}</span>
-            </div>
-          `).join("") || `<p class="muted">Sin pagos reportados aún.</p>`;
+      const roleBadge = document.getElementById('roleBadge');
+      if (state.user) {
+        roleBadge.textContent = `${state.user.role} · ${state.user.email}`;
+        roleBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40';
+      } else {
+        roleBadge.textContent = 'Sin sesión';
+        roleBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+      }
+      updateBsPreview();
+    }
 
-          const sugBs = ((casa.saldoUsd > 0 ? casa.saldoUsd : State.pub.cuotaMensualUsd) * tasa).toFixed(2);
-          body = `
-            ${casa.demoPin ? `<div class="banner banner-warn">⚠️ Clave demo activa — solicita o cambia tu PIN antes de arrancar en vivo.</div>` : ""}
-            <div class="kpi" style="margin-bottom:12px;">
-              <div class="row-between">
-                <span class="lbl">${esc(casa.etiqueta)} · ${casa.saldoUsd <= 0 ? "✅ Al día" : "⏳ Pendiente"}</span>
-                <button class="btn btn-secondary btn-sm" type="button" data-act="lockCasa">🔒 Salir</button>
-              </div>
-              <div class="val" style="color:${casa.saldoUsd > 0 ? "var(--amber)" : "var(--emerald)"};">${fmtUSD(casa.saldoUsd)}</div>
-              <div class="sub">${fmtBs(casa.saldoUsd * tasa)}</div>
-            </div>
+    function renderTabs() {
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = `nav-tab py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+          active ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'
+        }`;
+      });
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `panel-${state.activeTab}`);
+      });
+    }
 
-            <h3>Reportar Pago (Freno Inteligente OCR — Opción B)</h3>
-            <div class="field">
-              <label>Subir captura de comprobante (opcional)</label>
-              <input id="payImgInput" type="file" accept="image/*" />
-              <div id="payImgPreviewBox"></div>
-            </div>
-            <div class="field">
-              <label>Pegar texto del SMS o comprobante bancario (autocompleta campos)</label>
-              <textarea id="paySmsText" rows="3" placeholder="Pega aquí el SMS del banco o texto del comprobante..."></textarea>
-            </div>
-            <div class="grid-2">
-              <div class="field"><label>Referencia *</label><input id="payRef" data-ocr-field="1" placeholder="Ej: 12345678" /></div>
-              <div class="field"><label>Monto en Bs. *</label><input id="payBs" data-ocr-field="1" type="number" step="0.01" value="${sugBs}" /></div>
-            </div>
-            <div class="grid-2">
-              <div class="field"><label>Fecha *</label><input id="payDate" data-ocr-field="1" type="date" value="${todayIso()}" /></div>
-              <div class="field"><label>Teléfono destino PM *</label><input id="payDestTel" data-ocr-field="1" placeholder="04141234567" /></div>
-            </div>
-            <div class="grid-2">
-              <div class="field"><label>Banco destino PM *</label><input id="payDestBanco" data-ocr-field="1" placeholder="0134 Banesco" /></div>
-              <div class="field"><label>RIF destino (opcional)</label><input id="payDestRif" data-ocr-field="1" placeholder="J-12345678-9" /></div>
-            </div>
+    function updateBsPreview() {
+      const monto = Number(document.getElementById('repMontoUsd')?.value || 0);
+      const bs = Number.isFinite(monto) ? monto * state.fxRate : 0;
+      document.getElementById('repBsPreview').textContent = `${bs.toFixed(2)} Bs`;
 
-            <div id="liveSemaforosBox"></div>
+      const ref = (document.getElementById('repRef')?.value || '').trim().toUpperCase();
+      const hint = document.getElementById('dupGuardHint');
+      if (!ref) {
+        hint.textContent = '';
+        return;
+      }
+      const dup = state.reports.some((r) => r.communityId === state.activeCommunityId && r.ref.toUpperCase() === ref);
+      hint.textContent = dup ? '⚠ Referencia duplicada en esta comunidad' : '✓ Referencia disponible';
+      hint.className = dup ? 'ml-2 text-xs text-rose-300 font-semibold' : 'ml-2 text-xs text-emerald-300';
+    }
 
-            <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);margin:8px 0;cursor:pointer;">
-              <input id="payManualChk" type="checkbox" style="width:auto;margin-top:3px;" />
-              <span>Solicitar revisión manual por la Junta (si algún semáforo distinto a referencia no está en verde).</span>
-            </label>
-            <div class="field" id="payManualMotivoWrap" style="display:none;">
-              <label>Motivo breve para la Junta *</label>
-              <input id="payManualMotivo" placeholder="Ej: Pago parcial acordado o banco no muestra RIF" />
+    function renderTransparency() {
+      const commId = state.activeCommunityId;
+      const reports = state.reports.filter((r) => r.communityId === commId);
+      const expenses = state.expenses.filter((e) => e.communityId === commId);
+
+      const ingresosUsd = reports.filter((r) => r.estado === 'APROBADO').reduce((s, r) => s + Number(r.montoUsd || 0), 0);
+      const egresosUsd = expenses.reduce((s, e) => s + Number(e.montoUsd || 0), 0);
+      const balanceUsd = ingresosUsd - egresosUsd;
+      const pendientes = reports.filter((r) => r.estado === 'PENDIENTE').length;
+
+      document.getElementById('kpiIngresos').textContent = `$${ingresosUsd.toFixed(2)}`;
+      document.getElementById('kpiIngresosBs').textContent = `${(ingresosUsd * state.fxRate).toFixed(2)} Bs`;
+      document.getElementById('kpiEgresos').textContent = `$${egresosUsd.toFixed(2)}`;
+      document.getElementById('kpiEgresosBs').textContent = `${(egresosUsd * state.fxRate).toFixed(2)} Bs`;
+      document.getElementById('kpiBalance').textContent = `$${balanceUsd.toFixed(2)}`;
+      document.getElementById('kpiPendientes').textContent = `${pendientes} reportes pendientes`;
+
+      document.getElementById('ledgerList').innerHTML = expenses.length
+        ? expenses.map((e) => `
+            <div class="flex items-center justify-between bg-slate-950/70 border border-kborder rounded-xl px-3.5 py-2.5 text-sm">
+              <span class="text-slate-200">${e.concepto}</span>
+              <span class="font-bold text-rose-300">-$${Number(e.montoUsd).toFixed(2)}</span>
             </div>
+          `).join('')
+        : '<p class="text-xs text-slate-400">Sin egresos registrados.</p>';
 
-            <button class="btn btn-primary" type="button" data-act="submitReport">📤 Enviar Reporte de Pago</button>
-
-            <h3 style="margin-top:16px;">Historial de Pagos</h3>
-            ${histHtml}
-          `;
-        }
-
-        return `
-          <div class="card">
-            <h2>Mi Cuenta</h2>
-            <div class="field">
-              <label>Vivienda</label>
-              <select id="casaSelect">
-                <option value="" ${!State.selectedCasaId ? "selected" : ""}>Escoja una opción...</option>
-                ${opts}
-              </select>
-            </div>
-            ${body}
-          </div>
-        `;
-      },
-
-      /* =======================================================================
-       * BLOQUE 10: VISTAS DE LA JUNTA (PAGOS, PADRÓN, CARGA MASIVA, CONFIG)
-       * ======================================================================= */
-      junta() {
-        const sh = State.pub.securityHashes || {};
-        if (!State.juntaUnlocked) {
-          const rem = Security.remainingSec("junta");
-          return `
-            <div class="card">
-              <h2>Acceso Junta de Condominio</h2>
-              ${sh.demoJunta ? `<div class="banner banner-warn">⚠️ Clave demo activa (PIN Junta: 1234)</div>` : ""}
-              ${rem > 0 ? `<div class="banner banner-err">🔒 Bloqueo anti-fuerza bruta activo. Espera ${rem}s.</div>` : ""}
-              <div class="field">
-                <label>PIN de Junta (Modo Local / Rápido)</label>
-                <input id="juntaPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" ${rem > 0 ? "disabled" : ""} />
-              </div>
-              <button class="btn btn-primary" type="button" data-act="unlockJunta" ${rem > 0 ? "disabled" : ""}>🛡️ Entrar con PIN</button>
-
-              <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;">
-                <h3>🔐 Iniciar sesión en la nube (Firebase Auth)</h3>
-                <p class="muted">Requerido para aprobar pagos y guardar cambios en Firestore.</p>
-                <div class="field"><label>Correo electrónico</label><input id="juntaAuthEmail" type="email" placeholder="correo@gmail.com" /></div>
-                <div class="field"><label>Contraseña</label><input id="juntaAuthPass" type="password" placeholder="••••••••" /></div>
-                <button class="btn btn-sky" type="button" data-act="loginAuthJunta">☁️ Iniciar sesión Firebase Auth</button>
-              </div>
-            </div>
-          `;
-        }
-
-        const pendingCount = State.reports.filter((r) => r.estado === "pendiente").length;
-        return `
-          <div class="card">
-            ${sh.demoJunta ? `<div class="banner banner-warn">⚠️ Clave demo activa — cambia el PIN de Junta en "Gastos y Config".</div>` : ""}
-            <div class="row-between" style="margin-bottom:10px;">
+      document.getElementById('recentReportsList').innerHTML = reports.length
+        ? reports.slice(0, 8).map((r) => `
+            <div class="flex items-center justify-between gap-2 bg-slate-950/70 border border-kborder rounded-xl px-3.5 py-2.5 text-xs sm:text-sm">
               <div>
-                <h2 style="margin:0;">Panel de Junta</h2>
-                <span class="muted">${State.authUser ? "☁️ " + esc(State.authUser.email) : "🟡 Solo modo local (inicia sesión Auth para sincronizar)"}</span>
+                <strong class="text-white">${r.unidad}</strong>
+                <span class="text-slate-400 ml-2">Ref ${r.ref} · OCR ${r.ocr}</span>
               </div>
-              <div style="display:flex;gap:6px;">
-                ${State.authUser ? `<button class="btn btn-secondary btn-sm" type="button" data-act="logoutAuth">Cerrar nube</button>` : `<button class="btn btn-sky btn-sm" type="button" data-act="openAuthModal">🔐 Auth</button>`}
-                <button class="btn btn-secondary btn-sm" type="button" data-act="lockJunta">🔒 Salir</button>
-              </div>
-            </div>
-
-            <div class="subtabs">
-              <button class="btn btn-sm ${State.juntaSub === "pagos" ? "btn-primary" : "btn-secondary"}" type="button" data-act="juntaSub" data-sub="pagos">Pagos (${pendingCount})</button>
-              <button class="btn btn-sm ${State.juntaSub === "padron" ? "btn-primary" : "btn-secondary"}" type="button" data-act="juntaSub" data-sub="padron">Padrón</button>
-              <button class="btn btn-sm ${State.juntaSub === "masiva" ? "btn-primary" : "btn-secondary"}" type="button" data-act="juntaSub" data-sub="masiva">Carga Masiva</button>
-              <button class="btn btn-sm ${State.juntaSub === "config" ? "btn-primary" : "btn-secondary"}" type="button" data-act="juntaSub" data-sub="config">Gastos y Config</button>
-            </div>
-
-            ${State.juntaSub === "pagos" ? Views.juntaPagos()
-              : State.juntaSub === "padron" ? Views.juntaPadron()
-              : State.juntaSub === "masiva" ? Views.juntaMasiva()
-              : Views.juntaConfig()}
-          </div>
-        `;
-      },
-
-      juntaPagos() {
-        const list = State.reports.filter((r) => r.estado === "pendiente");
-        if (!list.length) return `<p class="muted">No hay reportes de pago pendientes por revisar.</p>`;
-        return list.map((r) => {
-          const s = r.semaforos || { ref: "yellow", monto: "yellow", fecha: "yellow", destinoPm: "yellow" };
-          const allGreen = s.ref === "green" && s.monto === "green" && s.fecha === "green" && s.destinoPm === "green";
-          return `
-            <div class="card" style="background:var(--surface-2);margin-bottom:10px;">
-              <div class="row-between">
-                <strong>${esc(r.casaEtiqueta)} · ${fmtUSD(r.montoUsd)}</strong>
-                <span class="pill ${allGreen ? "pill-ok" : "pill-warn"}">${allGreen ? "4/4 Verde ✓" : "Requiere excepción"}</span>
-              </div>
-              <div class="muted" style="margin-top:4px;">Ref: <strong>${esc(r.referencia)}</strong> · ${fmtBs(r.montoBs)} · ${esc(r.fecha)}</div>
-              ${r.revisionManual ? `<div class="banner banner-warn" style="margin-top:8px;margin-bottom:4px;">📝 Revisión manual: ${esc(r.motivoManual || "Sin motivo")}</div>` : ""}
-              <div class="sem-grid">
-                <div class="sem-pill sem-${s.ref}">Ref: ${s.ref === "green" ? "✓" : "⚠"}</div>
-                <div class="sem-pill sem-${s.monto}">Monto: ${s.monto === "green" ? "✓" : "⚠"}</div>
-                <div class="sem-pill sem-${s.fecha}">Fecha: ${s.fecha === "green" ? "✓" : "⚠"}</div>
-                <div class="sem-pill sem-${s.destinoPm}">Destino PM: ${s.destinoPm === "green" ? "✓" : "⚠"}</div>
-              </div>
-              <div class="grid-2" style="margin-top:8px;">
-                <button class="btn ${allGreen ? "btn-primary" : "btn-amber"} btn-sm" style="width:100%;" type="button" data-act="approveRep" data-id="${esc(r.id)}" data-exc="${allGreen ? "0" : "1"}">
-                  ${allGreen ? "✓ Aprobar" : "⚠️ Aprobar con Excepción"}
-                </button>
-                <button class="btn btn-danger btn-sm" style="width:100%;" type="button" data-act="rejectRep" data-id="${esc(r.id)}">✕ Rechazar</button>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-emerald-300">$${Number(r.montoUsd).toFixed(2)}</span>
+                <span class="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-200">${r.estado}</span>
               </div>
             </div>
-          `;
-        }).join("");
-      },
+          `).join('')
+        : '<p class="text-xs text-slate-400">Sin reportes recientes.</p>';
+    }
 
-      juntaPadron() {
-        const rows = (State.pub.viviendasPublic || []).map((v) => {
-          const pInfo = State.priv[v.id] || {};
-          return `
-            <tr>
-              <td><strong>${esc(v.etiqueta)}</strong><br><span class="muted">${esc(pInfo.propietario || "Sin nombre")}</span></td>
-              <td>
-                <input type="number" step="0.01" value="${Number(v.saldoUsd || 0).toFixed(2)}" data-saldo-id="${esc(v.id)}" style="padding:6px;font-size:13px;width:82px;" />
-                <button class="btn btn-secondary btn-sm" style="margin-top:4px;" type="button" data-act="saveSaldo" data-id="${esc(v.id)}">💾</button>
-              </td>
-              <td>
-                <span class="pill ${v.demoPin ? "pill-warn" : "pill-ok"}">🔐 Protegida</span>
-                <div style="margin-top:5px;">
-                  <button class="btn btn-secondary btn-sm" type="button" data-act="resetCasaPin" data-id="${esc(v.id)}">🔄 Restablecer</button>
-                </div>
-              </td>
-            </tr>
-          `;
-        }).join("");
+    function renderJunta() {
+      const comm = getActiveCommunity();
+      const allowed = canOperateJunta();
+      document.getElementById('treasurerInfo').textContent = allowed
+        ? `Operación habilitada · Tesorero: ${comm?.treasurerEmail || '—'}`
+        : `Solo lectura · Tesorero asignado: ${comm?.treasurerEmail || '—'}`;
 
-        return `
-          <div class="row-between" style="margin-bottom:10px;">
-            <span class="muted">${(State.pub.viviendasPublic || []).length} viviendas registradas</span>
-            <button class="btn btn-primary btn-sm" type="button" data-act="openAddCasaModal">➕ Agregar vivienda</button>
-          </div>
-          <div class="tbl-wrap">
-            <table class="tbl">
-              <thead><tr><th>Vivienda / Propietario</th><th>Saldo USD</th><th>Clave</th></tr></thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
-        `;
-      },
+      const reports = state.reports.filter((r) => r.communityId === state.activeCommunityId);
+      document.getElementById('queueCount').textContent = `${reports.length} reportes`;
 
-      juntaMasiva() {
-        const prevRows = State.importPreview.map((r) => `
-          <tr><td>${esc(r.etiqueta)}</td><td>${esc(r.propietario)}</td><td>${esc(r.telefono)}</td><td>${fmtUSD(r.saldoUsd)}</td></tr>
-        `).join("");
-        return `
-          <h3>Carga Masiva de Padrón (CSV / Excel / Sheets)</h3>
-          <p class="muted">Columnas: <code>Casa, Propietario, Telefono, SaldoUSD, PIN</code></p>
-          <div class="grid-2" style="margin-bottom:10px;">
-            <button class="btn btn-secondary btn-sm" style="width:100%;" type="button" data-act="downloadCsvTpl">📥 Descargar plantilla CSV</button>
-            <label class="btn btn-secondary btn-sm" style="width:100%;cursor:pointer;">📂 Subir archivo CSV<input id="csvFileInput" type="file" accept=".csv,.txt" style="display:none;" /></label>
-          </div>
-          <div class="field">
-            <label>O pega directamente desde Excel / Google Sheets</label>
-            <textarea id="bulkCsvArea" rows="4" placeholder="005, Pedro Silva, 04145556677, 15, 1005&#10;006, Laura Díaz, 04128889900, 0,"></textarea>
-          </div>
-          ${State.importPreview.length ? `
-            <div class="tbl-wrap" style="margin-bottom:10px;">
-              <table class="tbl">
-                <thead><tr><th>Casa</th><th>Propietario</th><th>Teléfono</th><th>Saldo</th></tr></thead>
-                <tbody>${prevRows}</tbody>
-              </table>
-            </div>
-          ` : `<p class="muted">Pega filas para ver la vista previa en tabla antes de importar.</p>`}
-          <button class="btn btn-primary" type="button" data-act="applyBulkImport">✓ Importar Padrón (${State.importPreview.length})</button>
-        `;
-      },
-
-      juntaConfig() {
-        const p = State.pub;
-        const pm = p.pagoMovil || {};
-        const gRows = (p.gastos || []).map((g) => `
-          <tr>
-            <td>${esc(g.fecha)}</td>
-            <td>${esc(g.concepto)}</td>
-            <td style="text-align:right;"><strong>${fmtUSD(g.montoUsd)}</strong></td>
-            <td style="text-align:right;"><button class="btn btn-danger btn-sm" type="button" data-act="delGasto" data-id="${esc(g.id)}">🗑️</button></td>
-          </tr>
-        `).join("") || `<tr><td colspan="4" class="muted">Sin gastos registrados.</td></tr>`;
-
-        return `
-          <h3>Registrar Gasto del Mes</h3>
-          <div class="field"><label>Concepto</label><input id="gastoConcepto" placeholder="Ej: Reparación bomba de agua" /></div>
-          <div class="grid-2">
-            <div class="field"><label>Monto USD</label><input id="gastoUsd" type="number" step="0.01" placeholder="0.00" /></div>
-            <div class="field"><label>Fecha</label><input id="gastoFecha" type="date" value="${todayIso()}" /></div>
-          </div>
-          <button class="btn btn-primary" style="margin-bottom:12px;" type="button" data-act="addGasto">➕ Agregar Gasto</button>
-
-          <div class="tbl-wrap" style="margin-bottom:16px;">
-            <table class="tbl">
-              <thead><tr><th>Fecha</th><th>Concepto</th><th style="text-align:right;">USD</th><th></th></tr></thead>
-              <tbody>${gRows}</tbody>
-            </table>
-          </div>
-
-          <h3>Datos Oficiales de Pago Móvil y Tasa</h3>
-          <div class="grid-2">
-            <div class="field"><label>Banco</label><input id="cfgBanco" value="${esc(pm.banco)}" /></div>
-            <div class="field"><label>Teléfono</label><input id="cfgTel" value="${esc(pm.telefono)}" /></div>
-          </div>
-          <div class="grid-2">
-            <div class="field"><label>RIF</label><input id="cfgRif" value="${esc(pm.rif)}" /></div>
-            <div class="field"><label>Titular</label><input id="cfgTitular" value="${esc(pm.titular)}" /></div>
-          </div>
-          <div class="grid-2">
-            <div class="field"><label>Cuota Mensual USD</label><input id="cfgCuota" type="number" step="0.01" value="${Number(p.cuotaMensualUsd || 15).toFixed(2)}" /></div>
-            <div class="field"><label>Tasa BCV manual</label><input id="cfgTasa" type="number" step="0.01" value="${Number(p.tasaBcv || 58.4).toFixed(2)}" /></div>
-          </div>
-          <button class="btn btn-primary" style="margin-bottom:14px;" type="button" data-act="saveConfig">💾 Guardar Configuración</button>
-
-          <div style="border-top:1px solid var(--border);padding-top:12px;">
-            <h3>🔐 Cambiar PIN de Junta</h3>
-            <div class="grid-2">
-              <div class="field"><label>PIN actual</label><input id="chgJuntaCur" type="password" inputmode="numeric" maxlength="6" /></div>
-              <div class="field"><label>Nuevo PIN (4-6 díg.)</label><input id="chgJuntaNew" type="password" inputmode="numeric" maxlength="6" /></div>
-            </div>
-            <button class="btn btn-secondary" type="button" data-act="changeJuntaPin">🔑 Actualizar PIN Junta</button>
-          </div>
-        `;
-      }
-    };
-
-    /* =========================================================================
-     * BLOQUE 11: MODALES (GASTOS, RESTABLECER PIN, EXCEPCIÓN, PANEL MAESTRO)
-     * ========================================================================= */
-    const Modals = {
-      open(html) {
-        $("#modalBox").innerHTML = html;
-        $("#modalBackdrop").classList.add("open");
-      },
-      close() {
-        $("#modalBackdrop").classList.remove("open");
-      },
-      gastos() {
-        const gastos = State.pub.gastos || [];
-        const tasa = Number(State.pub.tasaBcv || 1);
-        const totalUsd = gastos.reduce((s, g) => s + Number(g.montoUsd || 0), 0);
-        const rows = gastos.map((g) => `
-          <tr>
-            <td>${esc(g.fecha)}</td>
-            <td>${esc(g.concepto)}</td>
-            <td style="text-align:right;"><strong>${fmtUSD(g.montoUsd)}</strong><br><span class="muted">${fmtBs(g.montoUsd * tasa)}</span></td>
-          </tr>
-        `).join("") || `<tr><td colspan="3" class="muted">Sin gastos registrados este mes.</td></tr>`;
-
-        Modals.open(`
-          <div class="row-between" style="margin-bottom:10px;">
-            <h2 style="margin:0;">🧾 Relación de Gastos</h2>
-            <button class="btn btn-secondary btn-sm" type="button" data-act="closeModal">Cerrar</button>
-          </div>
-          <div class="kpi" style="margin-bottom:10px;">
-            <div class="lbl">Total Gastos del Mes</div>
-            <div class="val" style="color:var(--sky);">${fmtUSD(totalUsd)}</div>
-            <div class="sub">${fmtBs(totalUsd * tasa)}</div>
-          </div>
-          <div class="tbl-wrap">
-            <table class="tbl">
-              <thead><tr><th>Fecha</th><th>Concepto</th><th style="text-align:right;">Monto</th></tr></thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
-        `);
-      },
-      oneTimePin(casa, newPin) {
-        const pInfo = State.priv[casa.id] || {};
-        const msg = `Hola ${pInfo.propietario || "vecino"}, tu nueva clave de acceso para Kondo (${State.pub.comunidad} - ${casa.etiqueta}) es: ${newPin}`;
-        Modals.open(`
-          <div class="row-between" style="margin-bottom:8px;">
-            <h2 style="margin:0;">🔑 Nueva Clave — ${esc(casa.etiqueta)}</h2>
-            <button class="btn btn-secondary btn-sm" type="button" data-act="closeModal">Cerrar</button>
-          </div>
-          <div class="banner banner-warn">⚠️ Visualización única: solo el hash SHA-256 quedó guardado.</div>
-          <div class="pin-reveal">${esc(newPin)}</div>
-          <div class="grid-2">
-            <button class="btn btn-secondary" type="button" data-act="copyVal" data-val="${esc(newPin)}">📋 Copiar clave</button>
-            <a class="btn btn-primary" href="${waLink(pInfo.telefono || "", msg)}" target="_blank" rel="noopener">💬 Enviar por WhatsApp</a>
-          </div>
-        `);
-      },
-      addCasa() {
-        Modals.open(`
-          <div class="row-between" style="margin-bottom:10px;">
-            <h2 style="margin:0;">➕ Agregar Vivienda</h2>
-            <button class="btn btn-secondary btn-sm" type="button" data-act="closeModal">Cerrar</button>
-          </div>
-          <div class="grid-2">
-            <div class="field"><label>Número / ID *</label><input id="newCasaId" placeholder="Ej: 005" /></div>
-            <div class="field"><label>Saldo inicial USD</label><input id="newCasaSaldo" type="number" step="0.01" value="0" /></div>
-          </div>
-          <div class="field"><label>Propietario</label><input id="newCasaProp" placeholder="Nombre y apellido" /></div>
-          <div class="field"><label>Teléfono WhatsApp</label><input id="newCasaTel" placeholder="04141234567" /></div>
-          <button class="btn btn-primary" type="button" data-act="confirmAddCasa">✓ Guardar Vivienda</button>
-        `);
-      },
-      approveExc(repId) {
-        Modals.open(`
-          <div class="row-between" style="margin-bottom:10px;">
-            <h2 style="margin:0;">⚠️ Aprobar con Excepción</h2>
-            <button class="btn btn-secondary btn-sm" type="button" data-act="closeModal">Cerrar</button>
-          </div>
-          <p class="muted">Algún semáforo OCR no está en verde. Documenta el motivo de verificación bancaria antes de aprobar.</p>
-          <div class="field"><label>Motivo de excepción documentado *</label><input id="excMotivoInput" placeholder="Ej: Confirmado en estado de cuenta Banesco" /></div>
-          <button class="btn btn-amber" type="button" data-act="confirmApproveExc" data-id="${esc(repId)}">✓ Confirmar Aprobación</button>
-        `);
-      },
-      authQuick() {
-        Modals.open(`
-          <div class="row-between" style="margin-bottom:10px;">
-            <h2 style="margin:0;">🔐 Iniciar sesión Firebase Auth</h2>
-            <button class="btn btn-secondary btn-sm" type="button" data-act="closeModal">Cerrar</button>
-          </div>
-          <div class="field"><label>Correo</label><input id="qAuthEmail" type="email" placeholder="correo@gmail.com" /></div>
-          <div class="field"><label>Contraseña</label><input id="qAuthPass" type="password" placeholder="••••••••" /></div>
-          <button class="btn btn-sky" type="button" data-act="submitQuickAuth">☁️ Conectar sesión</button>
-        `);
-      },
-      masterLogin() {
-        const rem = Security.remainingSec("maestro");
-        if (rem > 0) return toast(`🔒 Panel Maestro bloqueado. Espera ${rem}s.`);
-        const sh = State.pub.securityHashes || {};
-        Modals.open(`
-          <div class="row-between" style="margin-bottom:10px;">
-            <h2 style="margin:0;">👑 Acceso Panel Maestro</h2>
-            <button class="btn btn-secondary btn-sm" type="button" data-act="closeModal">Cerrar</button>
-          </div>
-          ${sh.demoMaestro ? `<div class="banner banner-warn">⚠️ Clave demo activa (PIN Maestro: 0000)</div>` : ""}
-          <div class="field"><label>PIN Maestro</label><input id="masterPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" /></div>
-          <button class="btn btn-primary" type="button" data-act="unlockMaster">🔓 Entrar al Panel Maestro</button>
-        `);
-      },
-      master() {
-        const sh = State.pub.securityHashes || {};
-        const cfg = Cloud.getConfig();
-        const sub = State.masterSub || "nube";
-        let content = "";
-
-        if (sub === "nube") {
-          content = `
-            <div class="banner ${State.cloudLive ? "banner-ok" : "banner-warn"}">
-              Proyecto: <strong>${esc(cfg.projectId)}</strong> · Estado: ${State.cloudLive ? "🟢 Nube en vivo" : "🟡 Modo local"}
-              ${State.authUser ? `<br>Sesión Auth: <strong>${esc(State.authUser.email)}</strong>` : "<br>Sin sesión Firebase Auth"}
-            </div>
-            ${!State.authUser ? `
-              <div class="field"><label>Correo Firebase Auth</label><input id="mAuthEmail" type="email" placeholder="lisandroperalta14@gmail.com" /></div>
-              <div class="field"><label>Contraseña</label><input id="mAuthPass" type="password" placeholder="••••••••" /></div>
-              <button class="btn btn-sky" style="margin-bottom:10px;" type="button" data-act="loginAuthMaster">🔐 Iniciar sesión Firebase Auth</button>
-            ` : `
-              <button class="btn btn-secondary" style="margin-bottom:10px;" type="button" data-act="logoutAuth">🚪 Cerrar sesión nube</button>
-            `}
-            <div class="grid-2" style="margin-bottom:10px;">
-              <button class="btn btn-primary" type="button" data-act="initCloudData">☁️ Inicializar / Subir datos</button>
-              <button class="btn btn-secondary" type="button" data-act="testCloud">📡 Probar conexión</button>
-            </div>
-            <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0;cursor:pointer;">
-              <input id="toggleCloudChk" type="checkbox" ${State.cloudEnabled ? "checked" : ""} style="width:auto;" />
-              <span>Activar sincronización en la nube (Firebase)</span>
-            </label>
-            <div class="field">
-              <label>Configuración Firebase JSON (precargada con kondo-condominio)</label>
-              <textarea id="fbCfgJson" rows="5">${esc(JSON.stringify(cfg, null, 2))}</textarea>
-            </div>
-            <button class="btn btn-secondary" type="button" data-act="saveFbCfgJson">💾 Guardar JSON Firebase</button>
-          `;
-        } else {
-          content = `
-            ${(sh.demoMaestro || sh.demoJunta) ? `<div class="banner banner-warn">⚠️ Claves demo activas: ${sh.demoMaestro ? "Maestro " : ""}${sh.demoJunta ? "Junta" : ""}</div>` : `<div class="banner banner-ok">✓ Claves administrativas personalizadas</div>`}
-            <h3>Cambiar PIN Maestro</h3>
-            <div class="grid-2">
-              <div class="field"><label>PIN Maestro actual</label><input id="mPinCur" type="password" inputmode="numeric" maxlength="6" /></div>
-              <div class="field"><label>Nuevo PIN (4-6 díg.)</label><input id="mPinNew" type="password" inputmode="numeric" maxlength="6" /></div>
-            </div>
-            <button class="btn btn-primary" style="margin-bottom:12px;" type="button" data-act="changeMasterPin">🔑 Actualizar PIN Maestro</button>
-
-            <h3>Respaldo y Arranque Real</h3>
-            <div class="grid-2" style="margin-bottom:10px;">
-              <button class="btn btn-secondary" type="button" data-act="exportJson">💾 Exportar JSON</button>
-              <label class="btn btn-secondary" style="cursor:pointer;">📂 Importar JSON<input id="importJsonInput" type="file" accept=".json" style="display:none;" /></label>
-            </div>
-            <button class="btn btn-danger" type="button" data-act="cleanDemoData">🧹 Limpiar datos demo para arranque real</button>
-          `;
-        }
-
-        Modals.open(`
-          <div class="row-between" style="margin-bottom:10px;">
-            <h2 style="margin:0;">👑 Panel Maestro</h2>
-            <button class="btn btn-secondary btn-sm" type="button" data-act="closeMaster">🔒 Cerrar</button>
-          </div>
-          <div class="subtabs">
-            <button class="btn btn-sm ${sub === "nube" ? "btn-primary" : "btn-secondary"}" type="button" data-act="masterSub" data-sub="nube">☁️ Nube Firebase</button>
-            <button class="btn btn-sm ${sub === "seg" ? "btn-primary" : "btn-secondary"}" type="button" data-act="masterSub" data-sub="seg">🔐 Seguridad y Datos</button>
-          </div>
-          ${content}
-        `);
-      }
-    };
-
-    /* =========================================================================
-     * BLOQUE 12: DELEGACIÓN DE EVENTOS, RENDER Y ARRANQUE DE LA APP
-     * ========================================================================= */
-    function readPayForm() {
-      return {
-        referencia: ($("#payRef")?.value || "").trim(),
-        montoBs: Number($("#payBs")?.value || 0),
-        fecha: $("#payDate")?.value || "",
-        destTelefono: ($("#payDestTel")?.value || "").trim(),
-        destBanco: ($("#payDestBanco")?.value || "").trim(),
-        destRif: ($("#payDestRif")?.value || "").trim()
+      const ocrBadge = {
+        VERDE: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+        AMARILLO: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+        NARANJA: 'bg-orange-500/20 text-orange-300 border-orange-500/40',
+        ROJO: 'bg-rose-500/20 text-rose-300 border-rose-500/40'
       };
-    }
 
-    function updateLiveSemaforos() {
-      const box = $("#liveSemaforosBox");
-      if (!box) return;
-      const casa = (State.pub.viviendasPublic || []).find((v) => v.id === State.selectedCasaId);
-      const ev = Ocr.evaluate(readPayForm(), casa);
-      box.innerHTML = `
-        <div class="sem-grid">
-          <div class="sem-pill sem-${ev.semaforos.ref}">${esc(ev.labels.ref)}</div>
-          <div class="sem-pill sem-${ev.semaforos.monto}">${esc(ev.labels.monto)}</div>
-          <div class="sem-pill sem-${ev.semaforos.fecha}">${esc(ev.labels.fecha)}</div>
-          <div class="sem-pill sem-${ev.semaforos.destinoPm}">${esc(ev.labels.destinoPm)}</div>
+      document.getElementById('queueList').innerHTML = reports.length
+        ? reports.map((r) => `
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 bg-slate-950/70 border border-kborder rounded-xl p-3">
+              <div class="text-xs sm:text-sm">
+                <strong class="text-white">${r.unidad}</strong> · Ref <span class="text-slate-300">${r.ref}</span> · <span class="text-emerald-300 font-bold">$${Number(r.montoUsd).toFixed(2)}</span>
+                <span class="ml-2 px-2 py-0.5 rounded-full text-xs border ${ocrBadge[r.ocr] || ''}">${r.ocr}</span>
+                <span class="ml-1 px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-200">${r.estado}</span>
+              </div>
+              <div class="flex gap-2">
+                <button data-mod="${r.id}" data-status="APROBADO" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">Aprobar</button>
+                <button data-mod="${r.id}" data-status="RECHAZADO" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">Rechazar</button>
+              </div>
+            </div>
+          `).join('')
+        : '<p class="text-xs text-slate-400">Cola vacía.</p>';
+
+      document.querySelectorAll('[data-mod]').forEach((btn) => {
+        btn.onclick = () => {
+          if (!canOperateJunta()) {
+            showToast('Acceso denegado: solo el tesorero asignado o Maestro pueden moderar.');
+            return;
+          }
+          const rep = state.reports.find((x) => x.id === btn.dataset.mod);
+          if (!rep) return;
+          rep.estado = btn.dataset.status;
+          saveState();
+          pushLog('MODERATE', `Reporte ${rep.ref} -> ${rep.estado}`);
+          renderTransparency();
+          renderJunta();
+        };
+      });
+
+      const padron = state.padron.filter((p) => p.communityId === state.activeCommunityId);
+      document.getElementById('padronGrid').innerHTML = padron.map((p) => `
+        <div class="bg-slate-950/70 border border-kborder rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <strong class="text-sm text-white">${p.unidad}</strong>
+            <span class="text-xs px-2 py-0.5 rounded-full ${p.solvente ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+              ${p.solvente ? 'Solvente' : 'Pendiente'}
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">${p.titular}</p>
         </div>
-        ${ev.dup ? `<div class="banner banner-err">⛔ Referencia duplicada: bloqueada estrictamente.</div>`
-          : (ev.allGreen ? `<div class="banner banner-ok">✓ 4/4 Semáforos en verde. Listo para enviar.</div>`
-          : `<div class="banner banner-warn">⚠️ Freno Inteligente: corrige los campos o marca revisión manual.</div>`)}
-      `;
+      `).join('');
     }
 
-    function parseBulkCsv(text) {
-      const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
-      const out = [];
-      for (const line of lines) {
-        const sep = line.includes("\t") ? "\t" : (line.includes(";") ? ";" : ",");
-        const p = line.split(sep).map((x) => x.trim().replace(/^"|"$/g, ""));
-        if (!p[0] || /^(casa|vivienda|unidad)/i.test(p[0])) continue;
-        const id = normDigits(p[0]).padStart(3, "0").slice(-3) || p[0].toUpperCase().slice(0, 6);
-        out.push({
-          id,
-          etiqueta: "Casa " + id,
-          propietario: p[1] || ("Propietario " + id),
-          telefono: p[2] || "",
-          saldoUsd: Number(String(p[3] || "0").replace(",", ".")) || 0,
-          pin: /^\d{4,6}$/.test(p[4] || "") ? p[4] : Security.randomPin(4)
-        });
+    function renderCommunities() {
+      const allowed = canManageCommunities();
+      document.getElementById('commSubmitBtn').disabled = !allowed;
+      document.getElementById('commSubmitBtn').classList.toggle('opacity-50', !allowed);
+
+      document.getElementById('commList').innerHTML = state.communities.map((c) => `
+        <div class="bg-slate-950/70 border border-kborder rounded-xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div class="text-xs sm:text-sm">
+            <strong class="text-white">${c.nombre}</strong>
+            <span class="text-slate-400 ml-1.5">${c.sector} · ${c.unidades} unid.</span>
+            <div class="text-xs text-sky-300 mt-0.5">Tesorero: ${c.treasurerEmail}</div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs px-2 py-0.5 rounded-full ${c.activa ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">
+              ${c.activa ? 'Activa' : 'Inactiva'}
+            </span>
+            <button data-select="${c.id}" class="px-2.5 py-1.5 rounded-lg text-xs bg-sky-500/20 text-sky-300 border border-sky-400/40">Activar vista</button>
+            <button data-edit="${c.id}" class="px-2.5 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 border border-slate-700">Editar</button>
+            <button data-toggle="${c.id}" class="px-2.5 py-1.5 rounded-lg text-xs bg-amber-500/20 text-amber-300 border border-amber-400/40">
+              ${c.activa ? 'Desactivar' : 'Activar'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('[data-select]').forEach((b) => {
+        b.onclick = () => {
+          state.activeCommunityId = b.dataset.select;
+          saveState();
+          pushLog('COMM_SELECT', `Comunidad activa: ${state.activeCommunityId}`);
+          renderAll();
+        };
+      });
+
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          if (!canManageCommunities()) return showToast('Solo Maestro puede editar comunidades en Nube.');
+          const c = state.communities.find((x) => x.id === b.dataset.edit);
+          if (!c) return;
+          document.getElementById('commEditId').value = c.id;
+          document.getElementById('commNombre').value = c.nombre;
+          document.getElementById('commSector').value = c.sector;
+          document.getElementById('commUnidades').value = c.unidades;
+          document.getElementById('commTreasurer').value = c.treasurerEmail;
+          document.getElementById('commSubmitBtn').textContent = 'Guardar cambios';
+          document.getElementById('commCancelBtn').classList.remove('hidden');
+        };
+      });
+
+      document.querySelectorAll('[data-toggle]').forEach((b) => {
+        b.onclick = () => {
+          if (!canManageCommunities()) return showToast('Solo Maestro puede cambiar estado en Nube.');
+          const c = state.communities.find((x) => x.id === b.dataset.toggle);
+          if (!c) return;
+          c.activa = !c.activa;
+          saveState();
+          pushLog('COMM_TOGGLE', `${c.nombre} -> ${c.activa ? 'Activa' : 'Inactiva'}`);
+          renderAll();
+        };
+      });
+    }
+
+    function renderPinMeta() {
+      const el = document.getElementById('pinMetaText');
+      const prev = document.getElementById('pinHashPreview');
+      if (!state.pinRecord) {
+        el.textContent = 'Sin rotar aún';
+        prev.textContent = '';
+        return;
       }
-      return out;
+      el.textContent = `Rotado: ${state.pinRecord.rotatedAt.slice(0, 19).replace('T', ' ')}`;
+      prev.textContent = `salt=${state.pinRecord.saltHex.slice(0, 12)}… · sha256=${state.pinRecord.hashHex.slice(0, 24)}…`;
     }
 
-    const App = {
-      render() {
-        if (!State.pub) return;
-        $("#commSubtitle").textContent = (State.pub.comunidad || "Kondo") + " · Cuentas claras";
-        Bcv.render();
-        Cloud.updateBadges();
-        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === State.tab));
-        const view = $("#mainView");
-        if (State.tab === "resumen") view.innerHTML = Views.resumen();
-        else if (State.tab === "cuenta") view.innerHTML = Views.miCuenta();
-        else view.innerHTML = Views.junta();
+    function renderLogs() {
+      document.getElementById('syncLogPre').textContent = JSON.stringify(state.logs, null, 2);
+    }
 
-        if (State.tab === "cuenta" && State.casaUnlocked) updateLiveSemaforos();
-      },
+    function renderAll() {
+      renderHeader();
+      renderTabs();
+      renderTransparency();
+      renderJunta();
+      renderCommunities();
+      renderPinMeta();
+      renderLogs();
+    }
 
-      async onClick(e) {
-        Security.touchActivity();
-        if (e.target.id === "modalBackdrop") { Modals.close(); return; }
-        const el = e.target.closest("[data-act]");
-        if (!el) return;
-        const act = el.dataset.act;
-
-        if (act === "switchTab") { State.tab = el.dataset.tab; App.render(); }
-        else if (act === "syncBcv") { Bcv.sync(true); }
-        else if (act === "closeModal") { Modals.close(); }
-        else if (act === "closeMaster") { State.masterUnlocked = false; Modals.close(); }
-        else if (act === "openGastosModal") { Modals.gastos(); }
-        else if (act === "openAddCasaModal") { Modals.addCasa(); }
-        else if (act === "openAuthModal") { Modals.authQuick(); }
-        else if (act === "juntaSub") { State.juntaSub = el.dataset.sub; App.render(); }
-        else if (act === "masterSub") { State.masterSub = el.dataset.sub; Modals.master(); }
-        else if (act === "lockCasa") { State.casaUnlocked = false; App.render(); }
-        else if (act === "lockJunta") { State.juntaUnlocked = false; App.render(); }
-        else if (act === "copyVal") { copyText(el.dataset.val, "Copiado al portapapeles"); }
-        else if (act === "copyAllPm") {
-          const pm = State.pub.pagoMovil || {};
-          copyText(`Pago Móvil ${State.pub.comunidad}\nBanco: ${pm.banco}\nTeléfono: ${pm.telefono}\nRIF: ${pm.rif}\nTitular: ${pm.titular}`, "Todos los datos copiados");
+    // 5 toques en la K (≤ 2.5s)
+    document.getElementById('brandKBtn').addEventListener('click', () => {
+      const now = Date.now();
+      kTapTimes = kTapTimes.filter((t) => now - t <= 2500);
+      kTapTimes.push(now);
+      document.getElementById('kTapIndicator').textContent = `Toques K: ${kTapTimes.length}/5`;
+      if (kTapTimes.length >= 5) {
+        kTapTimes = [];
+        document.getElementById('kTapIndicator').textContent = '';
+        if (state.mode === 'nube') {
+          state.maestroUnlockedInCloud = true;
+          saveState();
+          pushLog('MAESTRO_UNLOCK', 'Desbloqueado en Nube por 5 toques en K.');
         }
-        else if (act === "brandTap") {
-          State.brandTaps += 1;
-          clearTimeout(State.brandTapTimer);
-          State.brandTapTimer = setTimeout(() => { State.brandTaps = 0; }, 2800);
-          if (State.brandTaps >= 5) { State.brandTaps = 0; Modals.masterLogin(); }
-        }
-        else if (act === "unlockCasa") {
-          const casa = (State.pub.viviendasPublic || []).find((v) => v.id === State.selectedCasaId);
-          if (!casa) return;
-          const sc = "casa_" + casa.id;
-          if (Security.remainingSec(sc) > 0) return toast("Acceso bloqueado temporalmente.");
-          const pin = ($("#casaPinInput")?.value || "").trim();
-          if (await Security.verifyPin(pin, casa.pinSalt, casa.pinHash)) {
-            Security.clearFail(sc);
-            State.casaUnlocked = true;
-            toast("✓ Bienvenido a " + casa.etiqueta);
-            App.render();
-          } else {
-            Security.registerFail(sc);
-            toast("PIN incorrecto");
-            App.render();
-          }
-        }
-        else if (act === "unlockJunta") {
-          if (Security.remainingSec("junta") > 0) return toast("Acceso bloqueado temporalmente.");
-          const pin = ($("#juntaPinInput")?.value || "").trim();
-          const sh = State.pub.securityHashes || {};
-          if (await Security.verifyPin(pin, sh.juntaSalt, sh.juntaHash)) {
-            Security.clearFail("junta");
-            State.juntaUnlocked = true;
-            toast("✓ Panel de Junta desbloqueado");
-            App.render();
-          } else {
-            Security.registerFail("junta");
-            toast("PIN de Junta incorrecto");
-            App.render();
-          }
-        }
-        else if (act === "unlockMaster") {
-          if (Security.remainingSec("maestro") > 0) return toast("Panel Maestro bloqueado.");
-          const pin = ($("#masterPinInput")?.value || "").trim();
-          const sh = State.pub.securityHashes || {};
-          if (await Security.verifyPin(pin, sh.maestroSalt, sh.maestroHash)) {
-            Security.clearFail("maestro");
-            State.masterUnlocked = true;
-            Modals.master();
-          } else {
-            Security.registerFail("maestro");
-            toast("PIN Maestro incorrecto");
-          }
-        }
-        else if (act === "loginAuthJunta" || act === "loginAuthMaster" || act === "submitQuickAuth") {
-          const email = ($("#juntaAuthEmail")?.value || $("#mAuthEmail")?.value || $("#qAuthEmail")?.value || "").trim();
-          const pass = $("#juntaAuthPass")?.value || $("#mAuthPass")?.value || $("#qAuthPass")?.value || "";
-          if (!email || !pass) return toast("Ingresa correo y contraseña.");
-          try {
-            await Cloud.signIn(email, pass);
-            if (act === "loginAuthJunta") State.juntaUnlocked = true;
-            toast("✓ Sesión Firebase Auth activa");
-            if (act === "loginAuthMaster") Modals.master();
-            else { Modals.close(); App.render(); }
-          } catch (err) {
-            toast("Error Auth: " + (err.message || "Credenciales inválidas"));
-          }
-        }
-        else if (act === "logoutAuth") {
-          await Cloud.signOut();
-          toast("Sesión en la nube cerrada");
-          if (State.masterUnlocked) Modals.master();
-          App.render();
-        }
-        else if (act === "submitReport") {
-          const casa = (State.pub.viviendasPublic || []).find((v) => v.id === State.selectedCasaId);
-          if (!casa) return;
-          const form = readPayForm();
-          const ev = Ocr.evaluate(form, casa);
-          if (ev.dup) return toast("⛔ Referencia duplicada. No se puede enviar.");
-          const manual = !!$("#payManualChk")?.checked;
-          const motivoManual = ($("#payManualMotivo")?.value || "").trim();
-          if (!ev.allGreen && (!manual || motivoManual.length < 4)) {
-            return toast("⚠️ Corrige los semáforos o marca revisión manual con motivo.");
-          }
-          const tasa = Number(State.pub.tasaBcv || 1);
-          const rep = {
-            id: "rep_" + Date.now(),
-            casaId: casa.id,
-            casaEtiqueta: casa.etiqueta,
-            montoBs: form.montoBs,
-            montoUsd: Number((form.montoBs / tasa).toFixed(2)),
-            tasa,
-            referencia: form.referencia,
-            fecha: form.fecha,
-            metodo: "Pago Móvil",
-            destinoPm: { telefono: form.destTelefono, banco: form.destBanco, rif: form.destRif },
-            semaforos: ev.semaforos,
-            revisionManual: manual,
-            motivoManual,
-            estado: "pendiente",
-            motivoExcepcion: "",
-            aprobadoPor: "",
-            createdAt: Date.now()
-          };
-          State.reports.unshift(rep);
-          Persist.saveLocalOnly();
-          const sentCloud = await Cloud.createReport(rep);
-          toast(sentCloud ? "✓ Reporte enviado a la nube (Junta)" : "✓ Reporte guardado localmente");
-          State.tab = "resumen";
-          App.render();
-        }
-        else if (act === "approveRep") {
-          if (el.dataset.exc === "1") return Modals.approveExc(el.dataset.id);
-          await App.doApprove(el.dataset.id, "");
-        }
-        else if (act === "confirmApproveExc") {
-          const mot = ($("#excMotivoInput")?.value || "").trim();
-          if (mot.length < 4) return toast("Escribe el motivo de excepción documentado.");
-          await App.doApprove(el.dataset.id, mot);
-          Modals.close();
-        }
-        else if (act === "rejectRep") {
-          const r = State.reports.find((x) => x.id === el.dataset.id);
-          if (!r) return;
-          r.estado = "rechazado";
-          Persist.saveLocalOnly();
-          await Cloud.updateReport(r.id, { estado: "rechazado" });
-          toast("✕ Reporte rechazado y referencia liberada");
-          App.render();
-        }
-        else if (act === "resetCasaPin") {
-          const casa = (State.pub.viviendasPublic || []).find((v) => v.id === el.dataset.id);
-          if (!casa) return;
-          const newPin = Security.randomPin(4);
-          casa.pinSalt = Security.randomSalt();
-          casa.pinHash = await Security.hashPin(newPin, casa.pinSalt);
-          casa.demoPin = false;
-          await Persist.saveAll(false);
-          Modals.oneTimePin(casa, newPin);
-          App.render();
-        }
-        else if (act === "saveSaldo") {
-          const casa = (State.pub.viviendasPublic || []).find((v) => v.id === el.dataset.id);
-          const inp = document.querySelector(`input[data-saldo-id="${el.dataset.id}"]`);
-          if (!casa || !inp) return;
-          casa.saldoUsd = Math.max(0, Number(inp.value || 0));
-          casa.alDia = casa.saldoUsd <= 0;
-          await Persist.saveAll(false);
-          toast("✓ Saldo actualizado");
-          App.render();
-        }
-        else if (act === "confirmAddCasa") {
-          const rawId = ($("#newCasaId")?.value || "").trim();
-          if (!rawId) return toast("Ingresa número de vivienda.");
-          const id = normDigits(rawId).padStart(3, "0").slice(-3) || rawId.toUpperCase().slice(0, 6);
-          if ((State.pub.viviendasPublic || []).some((v) => v.id === id)) return toast("Esa vivienda ya existe.");
-          const newPin = Security.randomPin(4);
-          const salt = Security.randomSalt();
-          const saldo = Math.max(0, Number($("#newCasaSaldo")?.value || 0));
-          const casa = {
-            id, etiqueta: "Casa " + id, saldoUsd: saldo,
-            pinHash: await Security.hashPin(newPin, salt), pinSalt: salt,
-            demoPin: false, alDia: saldo <= 0, ultimoPago: ""
-          };
-          State.pub.viviendasPublic.push(casa);
-          State.priv[id] = {
-            propietario: ($("#newCasaProp")?.value || "").trim() || ("Propietario " + id),
-            telefono: ($("#newCasaTel")?.value || "").trim(),
-            notas: ""
-          };
-          await Persist.saveAll(true);
-          Modals.oneTimePin(casa, newPin);
-          App.render();
-        }
-        else if (act === "downloadCsvTpl") {
-          const csv = "Casa,Propietario,Telefono,SaldoUSD,PIN\n005,Pedro Silva,04145556677,15,1005\n006,Laura Díaz,04128889900,0,\n";
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-          a.download = "plantilla_kondo.csv";
-          a.click();
-          toast("📥 Plantilla CSV descargada");
-        }
-        else if (act === "applyBulkImport") {
-          if (!State.importPreview.length) return toast("No hay filas válidas para importar.");
-          let count = 0;
-          for (const row of State.importPreview) {
-            if ((State.pub.viviendasPublic || []).some((v) => v.id === row.id)) continue;
-            const salt = Security.randomSalt();
-            State.pub.viviendasPublic.push({
-              id: row.id, etiqueta: row.etiqueta, saldoUsd: row.saldoUsd,
-              pinHash: await Security.hashPin(row.pin, salt), pinSalt: salt,
-              demoPin: false, alDia: row.saldoUsd <= 0, ultimoPago: ""
-            });
-            State.priv[row.id] = { propietario: row.propietario, telefono: row.telefono, notas: "" };
-            count++;
-          }
-          State.importPreview = [];
-          await Persist.saveAll(true);
-          toast(`✓ ${count} vivienda(s) importadas con PIN cifrado`);
-          App.render();
-        }
-        else if (act === "addGasto") {
-          const concepto = ($("#gastoConcepto")?.value || "").trim();
-          const montoUsd = Number($("#gastoUsd")?.value || 0);
-          const fecha = $("#gastoFecha")?.value || todayIso();
-          if (!concepto || montoUsd <= 0) return toast("Completa concepto y monto USD.");
-          State.pub.gastos.unshift({ id: "g_" + Date.now(), fecha, concepto, montoUsd });
-          State.pub.cajaTotalUsd = Number((Number(State.pub.cajaTotalUsd || 0) - montoUsd).toFixed(2));
-          await Persist.saveAll(false);
-          toast("✓ Gasto agregado");
-          App.render();
-        }
-        else if (act === "delGasto") {
-          const g = (State.pub.gastos || []).find((x) => x.id === el.dataset.id);
-          if (!g) return;
-          State.pub.gastos = State.pub.gastos.filter((x) => x.id !== el.dataset.id);
-          State.pub.cajaTotalUsd = Number((Number(State.pub.cajaTotalUsd || 0) + Number(g.montoUsd || 0)).toFixed(2));
-          await Persist.saveAll(false);
-          toast("Gasto eliminado");
-          App.render();
-        }
-        else if (act === "saveConfig") {
-          State.pub.pagoMovil = {
-            banco: ($("#cfgBanco")?.value || "").trim(),
-            telefono: ($("#cfgTel")?.value || "").trim(),
-            rif: ($("#cfgRif")?.value || "").trim(),
-            titular: ($("#cfgTitular")?.value || "").trim()
-          };
-          const cuota = Number($("#cfgCuota")?.value || 0);
-          const tasa = Number($("#cfgTasa")?.value || 0);
-          if (cuota > 0) State.pub.cuotaMensualUsd = cuota;
-          if (tasa > 0) State.pub.tasaBcv = tasa;
-          await Persist.saveAll(false);
-          toast("✓ Configuración guardada");
-          App.render();
-        }
-        else if (act === "changeJuntaPin") {
-          const cur = ($("#chgJuntaCur")?.value || "").trim();
-          const nw = ($("#chgJuntaNew")?.value || "").trim();
-          const sh = State.pub.securityHashes;
-          if (!/^\d{4,6}$/.test(nw)) return toast("El nuevo PIN debe tener 4 a 6 dígitos.");
-          if (!(await Security.verifyPin(cur, sh.juntaSalt, sh.juntaHash))) return toast("PIN actual incorrecto.");
-          sh.juntaSalt = Security.randomSalt();
-          sh.juntaHash = await Security.hashPin(nw, sh.juntaSalt);
-          sh.demoJunta = false;
-          await Persist.saveAll(false);
-          toast("✓ PIN de Junta actualizado");
-          App.render();
-        }
-        else if (act === "changeMasterPin") {
-          const cur = ($("#mPinCur")?.value || "").trim();
-          const nw = ($("#mPinNew")?.value || "").trim();
-          const sh = State.pub.securityHashes;
-          if (!/^\d{4,6}$/.test(nw)) return toast("El nuevo PIN debe tener 4 a 6 dígitos.");
-          if (!(await Security.verifyPin(cur, sh.maestroSalt, sh.maestroHash))) return toast("PIN Maestro actual incorrecto.");
-          sh.maestroSalt = Security.randomSalt();
-          sh.maestroHash = await Security.hashPin(nw, sh.maestroSalt);
-          sh.demoMaestro = false;
-          await Persist.saveAll(false);
-          toast("✓ PIN Maestro actualizado");
-          Modals.master();
-        }
-        else if (act === "initCloudData") {
-          if (!State.authUser) return toast("Primero inicia sesión en Firebase Auth.");
-          const ok1 = await Cloud.pushPublic();
-          const ok2 = await Cloud.pushPrivate();
-          toast(ok1 && ok2 ? "☁️ Datos públicos y privados sincronizados en Firestore" : "⚠️ Revisa las reglas de Firestore o tu sesión Auth");
-          Modals.master();
-        }
-        else if (act === "testCloud") {
-          if (!State.fbDb) return toast("Firebase no inicializado.");
-          try {
-            await State.fbDb.collection("kondo_public").doc("estado").get();
-            State.cloudLive = true;
-            Cloud.updateBadges();
-            toast("🟢 Conexión exitosa con kondo-condominio");
-          } catch (err) {
-            toast("⚠️ Sin acceso a Firestore: " + (err.message || "Error"));
-          }
-        }
-        else if (act === "saveFbCfgJson") {
-          try {
-            const parsed = JSON.parse($("#fbCfgJson")?.value || "{}");
-            if (!parsed.apiKey || !parsed.projectId) return toast("JSON inválido: falta apiKey o projectId.");
-            Cloud.setConfig(parsed);
-            toast("✓ Configuración guardada. Recargando conexión...");
-            Cloud.init();
-          } catch {
-            toast("Error de sintaxis en el JSON.");
-          }
-        }
-        else if (act === "exportJson") {
-          const blob = new Blob([JSON.stringify({ pub: State.pub, priv: State.priv, reports: State.reports }, null, 2)], { type: "application/json" });
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          a.download = `kondo_respaldo_${todayIso()}.json`;
-          a.click();
-          toast("💾 Respaldo JSON descargado");
-        }
-        else if (act === "cleanDemoData") {
-          State.pub.cajaTotalUsd = 0;
-          State.pub.gastos = [];
-          State.pub.viviendasPublic = [];
-          State.priv = {};
-          State.reports = [];
-          await Persist.saveAll(true);
-          toast("🧹 Datos demo limpiados. Listo para arranque real.");
-          Modals.master();
-          App.render();
-        }
-      },
-
-      async doApprove(repId, motivoExcepcion) {
-        const r = State.reports.find((x) => x.id === repId);
-        if (!r) return;
-        r.estado = "aprobado";
-        r.motivoExcepcion = motivoExcepcion;
-        r.aprobadoPor = State.authUser?.email || "Junta (Local)";
-        const casa = (State.pub.viviendasPublic || []).find((v) => v.id === r.casaId);
-        if (casa) {
-          casa.saldoUsd = Math.max(0, Number((Number(casa.saldoUsd || 0) - Number(r.montoUsd || 0)).toFixed(2)));
-          casa.alDia = casa.saldoUsd <= 0;
-          casa.ultimoPago = r.fecha;
-        }
-        State.pub.cajaTotalUsd = Number((Number(State.pub.cajaTotalUsd || 0) + Number(r.montoUsd || 0)).toFixed(2));
-        await Persist.saveAll(false);
-        await Cloud.updateReport(r.id, { estado: "aprobado", motivoExcepcion, aprobadoPor: r.aprobadoPor });
-        toast("✓ Pago aprobado y abonado a Caja Total");
-        App.render();
-      },
-
-      onInput(e) {
-        Security.touchActivity();
-        if (e.target.id === "paySmsText") {
-          const ex = Ocr.extractFromText(e.target.value);
-          if (ex.referencia && $("#payRef")) $("#payRef").value = ex.referencia;
-          if (ex.montoBs && $("#payBs")) $("#payBs").value = ex.montoBs;
-          if (ex.fecha && $("#payDate")) $("#payDate").value = ex.fecha;
-          if (ex.telefono && $("#payDestTel")) $("#payDestTel").value = ex.telefono;
-          if (ex.banco && $("#payDestBanco")) $("#payDestBanco").value = ex.banco;
-          if (ex.rif && $("#payDestRif")) $("#payDestRif").value = ex.rif;
-          updateLiveSemaforos();
-        } else if (e.target.dataset.ocrField) {
-          updateLiveSemaforos();
-        } else if (e.target.id === "bulkCsvArea") {
-          State.importPreview = parseBulkCsv(e.target.value);
-          App.render();
-        }
-      },
-
-      onChange(e) {
-        Security.touchActivity();
-        if (e.target.id === "casaSelect") {
-          State.selectedCasaId = e.target.value;
-          State.casaUnlocked = false;
-          App.render();
-        } else if (e.target.id === "payManualChk") {
-          const w = $("#payManualMotivoWrap");
-          if (w) w.style.display = e.target.checked ? "block" : "none";
-        } else if (e.target.id === "payImgInput") {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            State.receiptImgData = reader.result;
-            const box = $("#payImgPreviewBox");
-            if (box) box.innerHTML = `<img class="img-preview" src="${State.receiptImgData}" alt="Comprobante" />`;
-          };
-          reader.readAsDataURL(f);
-        } else if (e.target.id === "csvFileInput") {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          f.text().then((txt) => {
-            State.importPreview = parseBulkCsv(txt);
-            App.render();
-            toast("✓ CSV cargado en vista previa");
-          });
-        } else if (e.target.id === "toggleCloudChk") {
-          Cloud.setEnabled(e.target.checked);
-          Cloud.init();
-          toast(e.target.checked ? "Nube Firebase activada" : "Modo local activado");
-        } else if (e.target.id === "importJsonInput") {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          f.text().then(async (txt) => {
-            try {
-              const j = JSON.parse(txt);
-              if (j.pub) State.pub = j.pub;
-              if (j.priv) State.priv = j.priv;
-              if (Array.isArray(j.reports)) State.reports = j.reports;
-              await Persist.saveAll(true);
-              toast("✓ Respaldo importado");
-              App.render();
-            } catch {
-              toast("Archivo JSON inválido");
-            }
-          });
-        }
+        renderHeader();
+        openMaestroDrawer();
       }
-    };
+    });
 
-    async function boot() {
-      await Persist.load();
-      document.addEventListener("click", App.onClick);
-      document.addEventListener("input", App.onInput);
-      document.addEventListener("change", App.onChange);
-      setInterval(Security.tickInactivity, 1000);
-      App.render();
-      Bcv.sync(false);
-      Cloud.init();
-    }
+    document.getElementById('openMaestroDemoBtn').addEventListener('click', openMaestroDrawer);
+    document.getElementById('closeMaestroBtn').addEventListener('click', closeMaestroDrawer);
+    document.getElementById('lockMaestroBtn').addEventListener('click', () => {
+      state.maestroUnlockedInCloud = false;
+      saveState();
+      closeMaestroDrawer();
+      renderHeader();
+      showToast('Panel Maestro bloqueado.');
+    });
 
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-    else boot();
-  })();
+    document.getElementById('toggleModeBtn').addEventListener('click', () => {
+      state.mode = state.mode === 'demo' ? 'nube' : 'demo';
+      if (state.mode === 'nube') {
+        state.maestroUnlockedInCloud = false;
+        closeMaestroDrawer();
+      }
+      saveState();
+      pushLog('MODE_SWITCH', `Modo ${state.mode}`);
+      renderHeader();
+    });
+
+    document.getElementById('refreshFxBtn').addEventListener('click', () => fetchDailyFx(true));
+    document.getElementById('repMontoUsd').addEventListener('input', updateBsPreview);
+    document.getElementById('repRef').addEventListener('input', updateBsPreview);
+    document.getElementById('toastCloseBtn').addEventListener('click', () => document.getElementById('toastBox').classList.add('hidden'));
+
+    document.querySelectorAll('.nav-tab').forEach((btn) => {
+      btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+    });
+
+    document.getElementById('reportForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const unidad = document.getElementById('repUnidad').value.trim().toUpperCase();
+      const ref = document.getElementById('repRef').value.trim().toUpperCase();
+      const montoUsd = Number(document.getElementById('repMontoUsd').value);
+      const ocr = document.getElementById('repOcr').value;
+
+      const dup = state.reports.some((r) => r.communityId === state.activeCommunityId && r.ref.toUpperCase() === ref);
+      if (dup) {
+        pushLog('DUP_BLOCK', `Referencia duplicada bloqueada: ${ref}`);
+        showToast(`Bloqueado: la referencia ${ref} ya fue reportada.`);
+        return;
+      }
+
+      state.reports.unshift({
+        id: 'rep-' + Date.now().toString(36),
+        communityId: state.activeCommunityId,
+        unidad,
+        ref,
+        montoUsd,
+        fxAtReport: state.fxRate,
+        ocr,
+        estado: 'PENDIENTE'
+      });
+      saveState();
+      pushLog('REPORT_NEW', `${unidad} · Ref ${ref} · $${montoUsd.toFixed(2)}`);
+      e.target.reset();
+      updateBsPreview();
+      renderTransparency();
+      renderJunta();
+      showToast('Reporte enviado a cola de Junta.');
+    });
+
+    document.getElementById('padronForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!canOperateJunta()) return showToast('Solo el tesorero asignado o Maestro pueden modificar el padrón.');
+      const unidad = document.getElementById('padUnidad').value.trim().toUpperCase();
+      const titular = document.getElementById('padTitular').value.trim();
+      const solvente = document.getElementById('padEstado').value === 'true';
+      const existing = state.padron.find((p) => p.communityId === state.activeCommunityId && p.unidad === unidad);
+      if (existing) {
+        existing.titular = titular;
+        existing.solvente = solvente;
+      } else {
+        state.padron.push({ communityId: state.activeCommunityId, unidad, titular, solvente });
+      }
+      saveState();
+      pushLog('PADRON_SAVE', `${unidad} -> ${solvente ? 'Solvente' : 'Pendiente'}`);
+      e.target.reset();
+      renderJunta();
+      showToast('Unidad actualizada en el padrón.');
+    });
+
+    document.getElementById('commForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!canManageCommunities()) return showToast('Solo Maestro puede crear o editar urbanizaciones en Nube.');
+      const editId = document.getElementById('commEditId').value;
+      const nombre = document.getElementById('commNombre').value.trim();
+      const sector = document.getElementById('commSector').value.trim();
+      const unidades = Number(document.getElementById('commUnidades').value);
+      const treasurerEmail = document.getElementById('commTreasurer').value.trim().toLowerCase();
+
+      if (editId) {
+        const c = state.communities.find((x) => x.id === editId);
+        if (c) {
+          c.nombre = nombre;
+          c.sector = sector;
+          c.unidades = unidades;
+          c.treasurerEmail = treasurerEmail;
+          pushLog('COMM_UPDATE', `Actualizada ${nombre} (tesorero: ${treasurerEmail})`);
+        }
+      } else {
+        const id = 'urb-' + Date.now().toString(36);
+        state.communities.push({ id, nombre, sector, unidades, treasurerEmail, activa: true });
+        state.activeCommunityId = id;
+        pushLog('COMM_CREATE', `Creada ${nombre} (tesorero: ${treasurerEmail})`);
+      }
+
+      document.getElementById('commEditId').value = '';
+      document.getElementById('commSubmitBtn').textContent = 'Crear urbanización';
+      document.getElementById('commCancelBtn').classList.add('hidden');
+      e.target.reset();
+      saveState();
+      renderAll();
+      showToast('Urbanización guardada.');
+    });
+
+    document.getElementById('commCancelBtn').addEventListener('click', () => {
+      document.getElementById('commEditId').value = '';
+      document.getElementById('commSubmitBtn').textContent = 'Crear urbanización';
+      document.getElementById('commCancelBtn').classList.add('hidden');
+      document.getElementById('commForm').reset();
+    });
+
+    document.getElementById('rotatePinBtn').addEventListener('click', async () => {
+      const pin = document.getElementById('newPinInput').value.trim();
+      if (pin.length < 4) return showToast('Ingresa un PIN de al menos 4 caracteres.');
+      state.pinRecord = await sha256SaltedPin(pin);
+      saveState();
+      document.getElementById('newPinInput').value = '';
+      renderPinMeta();
+      pushLog('PIN_ROTATE', 'PIN Maestro rotado con SHA-256 + salt.');
+      showToast('PIN rotado con SHA-256 + salt.');
+    });
+
+    document.getElementById('exportLogsBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state.logs, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kondo-sync-log-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Bitácora JSON exportada.');
+    });
+
+    document.getElementById('copyLogsBtn').addEventListener('click', () => {
+      const ta = document.createElement('textarea');
+      ta.value = JSON.stringify(state.logs, null, 2);
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Bitácora copiada.');
+    });
+
+    // Modal Auth
+    const authModal = document.getElementById('authModal');
+    document.getElementById('openAuthBtn').addEventListener('click', () => {
+      authModal.classList.remove('hidden');
+      authModal.classList.add('flex');
+    });
+    document.getElementById('closeAuthBtn').addEventListener('click', () => {
+      authModal.classList.add('hidden');
+      authModal.classList.remove('flex');
+    });
+    document.getElementById('loginAuthBtn').addEventListener('click', () => {
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const role = document.getElementById('authRole').value;
+      state.user = { email, role };
+      saveState();
+      pushLog('AUTH_LOGIN', `${email} (${role})`);
+      authModal.classList.add('hidden');
+      authModal.classList.remove('flex');
+      renderAll();
+      showToast('Sesión actualizada.');
+    });
+    document.getElementById('logoutAuthBtn').addEventListener('click', () => {
+      state.user = null;
+      state.maestroUnlockedInCloud = false;
+      saveState();
+      pushLog('AUTH_LOGOUT', 'Sesión cerrada');
+      authModal.classList.add('hidden');
+      authModal.classList.remove('flex');
+      renderAll();
+      showToast('Sesión cerrada.');
+    });
+
+    renderAll();
+    fetchDailyFx(false);
   </script>
 </body>
 </html>
